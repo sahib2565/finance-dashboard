@@ -34,7 +34,6 @@ export const txnTypeEnum = pgEnum('txn_type', ['debit', 'credit']);
 export const matchTypeEnum = pgEnum('match_type', ['contains', 'equals', 'regex']);
 export const amountSignEnum = pgEnum('amount_sign', ['any', 'debit', 'credit']);
 export const assetTypeEnum = pgEnum('asset_type', ['equity', 'etf', 'crypto', 'other']);
-export const debtTypeEnum = pgEnum('debt_type', ['credit_card', 'loan', 'mortgage', 'other']);
 
 // ---------------------------------------------------------------------------
 // Tables
@@ -140,13 +139,13 @@ export const priceSnapshots = pgTable(
 export const debts = pgTable('debts', {
   id: uuid('id').defaultRandom().primaryKey(),
   name: text('name').notNull(),
-  type: debtTypeEnum('type').notNull().default('other'),
-  balanceMinor: bigint('balance_minor', { mode: 'number' }).notNull(),
-  currency: char('currency', { length: 3 }).notNull().default('USD'),
-  apr: numeric('apr', { precision: 6, scale: 3 }).notNull().default('0'),
-  minPaymentMinor: bigint('min_payment_minor', { mode: 'number' }).notNull().default(0),
-  dueDay: integer('due_day'),
-  openedOn: date('opened_on'),
+  // European loan model: a fixed monthly payment over a remaining term at a TAEG rate.
+  monthlyPaymentMinor: bigint('monthly_payment_minor', { mode: 'number' }).notNull(),
+  taeg: numeric('taeg', { precision: 6, scale: 3 }).notNull().default('0'),
+  monthsTotal: integer('months_total').notNull(),
+  // Anchor for auto-advancing the completion bar (payments subtract as months pass).
+  startDate: date('start_date').notNull(),
+  currency: char('currency', { length: 3 }).notNull().default('EUR'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -176,13 +175,22 @@ export const projectionScenarios = pgTable('projection_scenarios', {
 
 export const settings = pgTable('settings', {
   id: uuid('id').defaultRandom().primaryKey(),
-  baseCurrency: char('base_currency', { length: 3 }).notNull().default('USD'),
+  baseCurrency: char('base_currency', { length: 3 }).notNull().default('EUR'),
   defaultReturnPct: numeric('default_return_pct', { precision: 6, scale: 3 }).notNull().default('7'),
   defaultContributionMinor: bigint('default_contribution_minor', { mode: 'number' })
     .notNull()
     .default(0),
   priceRefreshMinutes: integer('price_refresh_minutes').notNull().default(15),
   theme: text('theme').notNull().default('dark'),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const cashAccounts = pgTable('cash_accounts', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  name: text('name').notNull(),
+  balanceMinor: bigint('balance_minor', { mode: 'number' }).notNull().default(0),
+  currency: char('currency', { length: 3 }).notNull().default('EUR'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -255,3 +263,4 @@ export type DebtPayment = typeof debtPayments.$inferSelect;
 export type ProjectionScenario = typeof projectionScenarios.$inferSelect;
 export type NewProjectionScenario = typeof projectionScenarios.$inferInsert;
 export type Settings = typeof settings.$inferSelect;
+export type CashAccountRow = typeof cashAccounts.$inferSelect;

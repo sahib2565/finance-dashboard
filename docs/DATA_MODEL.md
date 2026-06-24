@@ -7,6 +7,13 @@
 > ⚠️ The exact CSV columns below are a **proposed default**. They will be finalized in task
 > [T0.2](TASK_BOARD.md) against the owner's *real* exports. Bring 5–10 anonymized rows of each file.
 
+> 📝 **Implemented since v1 (not yet reconciled into the table specs below):** base currency defaults to
+> **EUR**; the stocks contract uses `ticker, quantity, medium price` (avg price/share → cost basis =
+> qty × price). Added a **`cash_accounts`** table (name + balance) whose combined total feeds net worth
+> (`net worth = cash + portfolio − debt remaining`). **`debts`** now use the European model —
+> `monthly_payment_minor`, `taeg`, `months_total`, `start_date` (completion auto-advances by elapsed
+> months) — replacing the earlier balance/APR/amortization columns.
+
 ---
 
 ## 1. Core principles for the data layer

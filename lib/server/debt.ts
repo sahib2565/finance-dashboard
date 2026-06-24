@@ -1,170 +1,99 @@
 /**
- * Debt engine (TASK_BOARD T3.6).
+ * Debt engine — European model (TASK_BOARD T3.6, revised).
  *
- * Pure amortization math + DB-backed list/upsert/delete.
+ * A debt is a fixed monthly payment over a remaining term ("months left") at a TAEG
+ * (Tasso/Taux Annuel Effectif Global = effective annual rate). From those inputs:
+ *   - totalSum   = monthlyPayment × monthsTotal           (total still to pay)
+ *   - principal  = present value of the annuity at TAEG    (what you actually owe today)
+ *   - interest   = totalSum − principal
+ *   - completion auto-advances as whole months elapse since startDate, so payments
+ *     "subtract" automatically over time.
  *
- * Money is INTEGER MINOR UNITS throughout. APR is a percent (e.g. 19.99).
- *
- * Conventions:
- *  - monthlyInterestMinor = round(balance * apr/100 / 12)
- *  - The amortization schedule applies a fixed monthly `payment` (the min payment).
- *    Each period: interest = round(balance * monthlyRate); principal = payment − interest;
- *    balance -= principal. The final payment is trimmed so the balance lands exactly on 0.
- *  - If payment <= the first month's interest the debt never amortizes → payoff fields are null
- *    and the schedule is empty.
- *  - The schedule is capped at MAX_MONTHS (600 = 50 years) to bound runaway/very-long loans.
+ * Money is INTEGER MINOR UNITS. TAEG is an effective annual percent (e.g. 8.25).
+ * The pure helpers are exported so the math is unit-testable without a DB.
  */
-import { and, eq } from 'drizzle-orm';
-import Decimal from 'decimal.js';
+import { eq } from 'drizzle-orm';
 import { addMonths, format } from 'date-fns';
 
 import { db } from '@/lib/db';
 import { debts } from '@/lib/db/schema';
-import type { AmortizationRow, DebtInput, DebtType, DebtView } from '@/lib/types';
+import type { DebtInput, DebtView } from '@/lib/types';
 
-export const MAX_MONTHS = 600;
-
-/** Monthly interest accrued on a balance at a given APR, in minor units (rounded). */
-export function monthlyInterestMinor(balanceMinor: number, apr: number): number {
-  if (balanceMinor <= 0 || apr <= 0) return 0;
-  return new Decimal(balanceMinor).times(apr).div(100).div(12).round().toNumber();
-}
-
-export interface AmortizationResult {
-  schedule: AmortizationRow[];
-  monthsToPayoff: number | null;
-  payoffDate: string | null;
-  totalInterestMinor: number;
-  /** true when the payment can never cover the monthly interest. */
-  neverPaysOff: boolean;
-}
-
-export interface AmortizationParams {
-  balanceMinor: number;
-  apr: number;
-  paymentMinor: number;
-  /** Date the schedule starts from (first payment is one month later). Defaults to now. */
-  startDate?: Date;
+/** Effective monthly rate from an effective annual TAEG percent. */
+export function monthlyRateFromTaeg(taeg: number): number {
+  if (taeg <= 0) return 0;
+  return Math.pow(1 + taeg / 100, 1 / 12) - 1;
 }
 
 /**
- * Build a month-by-month amortization schedule.
- *
- * Pure + deterministic. Period 1's date is one month after `startDate`.
+ * Present value (current principal) of `months` fixed payments at the given TAEG.
+ * With no interest this is simply payment × months. Returns integer minor units.
  */
-export function buildAmortizationSchedule({
-  balanceMinor,
-  apr,
-  paymentMinor,
-  startDate = new Date(),
-}: AmortizationParams): AmortizationResult {
-  const empty: AmortizationResult = {
-    schedule: [],
-    monthsToPayoff: null,
-    payoffDate: null,
-    totalInterestMinor: 0,
-    neverPaysOff: false,
-  };
-
-  // Nothing owed → already paid off.
-  if (balanceMinor <= 0) return empty;
-
-  // No/invalid payment can never reduce the balance.
-  if (paymentMinor <= 0) return { ...empty, neverPaysOff: true };
-
-  const monthlyRate = new Decimal(apr).div(100).div(12); // fraction per month
-
-  // If the (rounded) first-month interest meets or exceeds the payment, the balance
-  // never decreases → never pays off. (Zero-interest loans always pay off.)
-  const firstInterest = monthlyRate.lte(0)
-    ? 0
-    : new Decimal(balanceMinor).times(monthlyRate).round().toNumber();
-  if (firstInterest >= paymentMinor) {
-    return { ...empty, neverPaysOff: true };
-  }
-
-  const schedule: AmortizationRow[] = [];
-  let balance = balanceMinor;
-  let totalInterest = 0;
-
-  for (let period = 1; period <= MAX_MONTHS && balance > 0; period++) {
-    const interest = monthlyRate.lte(0)
-      ? 0
-      : new Decimal(balance).times(monthlyRate).round().toNumber();
-
-    // The last payment is whatever clears the balance (principal + interest), so we
-    // never overpay into a negative balance.
-    let payment = paymentMinor;
-    let principal = payment - interest;
-    if (principal >= balance) {
-      principal = balance;
-      payment = principal + interest;
-    }
-
-    balance -= principal;
-    totalInterest += interest;
-
-    schedule.push({
-      period,
-      date: format(addMonths(startDate, period), 'yyyy-MM-dd'),
-      paymentMinor: payment,
-      principalMinor: principal,
-      interestMinor: interest,
-      balanceMinor: balance,
-    });
-  }
-
-  // Hit the cap without clearing → treat as effectively never paying off within the horizon.
-  if (balance > 0) {
-    return {
-      schedule,
-      monthsToPayoff: null,
-      payoffDate: null,
-      totalInterestMinor: totalInterest,
-      neverPaysOff: true,
-    };
-  }
-
-  const last = schedule[schedule.length - 1]!;
-  return {
-    schedule,
-    monthsToPayoff: schedule.length,
-    payoffDate: last.date,
-    totalInterestMinor: totalInterest,
-    neverPaysOff: false,
-  };
+export function presentValueMinor(paymentMinor: number, taeg: number, months: number): number {
+  if (months <= 0 || paymentMinor <= 0) return 0;
+  const i = monthlyRateFromTaeg(taeg);
+  if (i <= 0) return paymentMinor * months;
+  const pv = (paymentMinor * (1 - Math.pow(1 + i, -months))) / i;
+  return Math.round(pv);
 }
 
-/** Compose a DebtView (with computed fields + schedule) from a stored debt row. */
-export function toDebtView(row: {
+/** Whole months elapsed since an ISO date (never negative). */
+export function monthsElapsed(startISO: string, now: Date = new Date()): number {
+  const start = new Date(startISO);
+  if (Number.isNaN(start.getTime())) return 0;
+  let months =
+    (now.getFullYear() - start.getFullYear()) * 12 + (now.getMonth() - start.getMonth());
+  if (now.getDate() < start.getDate()) months -= 1; // monthly anniversary not yet reached
+  return Math.max(0, months);
+}
+
+export interface DebtRow {
   id: string;
   name: string;
-  type: DebtType;
-  balanceMinor: number;
+  monthlyPaymentMinor: number;
+  taeg: number;
+  monthsTotal: number;
+  startDate: string;
   currency: string;
-  apr: number;
-  minPaymentMinor: number;
-  dueDay: number | null;
-}): DebtView {
-  const amort = buildAmortizationSchedule({
-    balanceMinor: row.balanceMinor,
-    apr: row.apr,
-    paymentMinor: row.minPaymentMinor,
-  });
+}
+
+/** Compose a DebtView (all derived fields) from a stored row. Pure. */
+export function toDebtView(row: DebtRow, now: Date = new Date()): DebtView {
+  const monthsTotal = Math.max(0, Math.trunc(row.monthsTotal));
+  const payment = Math.max(0, row.monthlyPaymentMinor);
+
+  const totalSumMinor = payment * monthsTotal;
+  const monthsPaid = Math.min(monthsElapsed(row.startDate, now), monthsTotal);
+  const monthsRemaining = monthsTotal - monthsPaid;
+  const paidMinor = payment * monthsPaid;
+  const remainingMinor = Math.max(0, totalSumMinor - paidMinor);
+  const completionPct = monthsTotal > 0 ? monthsPaid / monthsTotal : 0;
+  const principalMinor = presentValueMinor(payment, row.taeg, monthsTotal);
+  const totalInterestMinor = Math.max(0, totalSumMinor - principalMinor);
+
+  let payoffDate: string | null = null;
+  const start = new Date(row.startDate);
+  if (!Number.isNaN(start.getTime()) && monthsTotal > 0) {
+    payoffDate = format(addMonths(start, monthsTotal), 'yyyy-MM-dd');
+  }
+
   return {
     id: row.id,
     name: row.name,
-    type: row.type,
-    balanceMinor: row.balanceMinor,
+    monthlyPaymentMinor: payment,
+    taeg: row.taeg,
+    monthsTotal,
+    monthsPaid,
+    monthsRemaining,
+    totalSumMinor,
+    paidMinor,
+    remainingMinor,
+    completionPct,
+    principalMinor,
+    totalInterestMinor,
+    startDate: row.startDate,
+    payoffDate,
     currency: row.currency,
-    apr: row.apr,
-    minPaymentMinor: row.minPaymentMinor,
-    monthlyInterestMinor: monthlyInterestMinor(row.balanceMinor, row.apr),
-    payoffDate: amort.payoffDate,
-    monthsToPayoff: amort.monthsToPayoff,
-    totalInterestMinor: amort.totalInterestMinor,
-    dueDay: row.dueDay,
-    schedule: amort.schedule,
   };
 }
 
@@ -178,41 +107,43 @@ export async function listDebts(): Promise<DebtView[]> {
     toDebtView({
       id: r.id,
       name: r.name,
-      type: r.type,
-      balanceMinor: r.balanceMinor,
+      monthlyPaymentMinor: r.monthlyPaymentMinor,
+      taeg: Number(r.taeg),
+      monthsTotal: r.monthsTotal,
+      startDate: r.startDate,
       currency: r.currency,
-      apr: Number(r.apr),
-      minPaymentMinor: r.minPaymentMinor,
-      dueDay: r.dueDay,
     }),
   );
 }
 
 export async function upsertDebt(input: DebtInput): Promise<{ id: string }> {
-  const values = {
+  const today = format(new Date(), 'yyyy-MM-dd');
+  const base = {
     name: input.name,
-    type: input.type,
-    balanceMinor: input.balanceMinor,
-    currency: input.currency ?? 'USD',
-    apr: String(input.apr),
-    minPaymentMinor: input.minPaymentMinor,
-    dueDay: input.dueDay ?? null,
+    monthlyPaymentMinor: input.monthlyPaymentMinor,
+    taeg: String(input.taeg),
+    monthsTotal: Math.max(0, Math.trunc(input.monthsTotal)),
+    currency: input.currency ?? 'EUR',
   };
 
   if (input.id) {
+    // On edit, only reset startDate if one is explicitly provided (preserves auto-progress).
+    const setValues = input.startDate ? { ...base, startDate: input.startDate } : base;
     const updated = await db
       .update(debts)
-      .set(values)
+      .set(setValues)
       .where(eq(debts.id, input.id))
       .returning({ id: debts.id });
     if (updated[0]) return { id: updated[0].id };
-    // Fall through to insert if the id didn't exist.
   }
 
-  const inserted = await db.insert(debts).values(values).returning({ id: debts.id });
+  const inserted = await db
+    .insert(debts)
+    .values({ ...base, startDate: input.startDate ?? today })
+    .returning({ id: debts.id });
   return { id: inserted[0]!.id };
 }
 
 export async function deleteDebt(id: string): Promise<void> {
-  await db.delete(debts).where(and(eq(debts.id, id)));
+  await db.delete(debts).where(eq(debts.id, id));
 }

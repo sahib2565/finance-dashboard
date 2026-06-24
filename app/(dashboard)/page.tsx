@@ -16,6 +16,7 @@ export const dynamic = "force-dynamic"
 const ZERO_OVERVIEW: OverviewSummary = {
   currency: "EUR",
   netWorthMinor: 0,
+  cashMinor: 0,
   portfolioValueMinor: 0,
   monthSpendMinor: 0,
   totalDebtMinor: 0,
@@ -86,6 +87,7 @@ export default async function OverviewPage() {
   const isEmpty =
     !loadError &&
     overview.netWorthMinor === 0 &&
+    overview.cashMinor === 0 &&
     overview.portfolioValueMinor === 0 &&
     overview.monthSpendMinor === 0 &&
     overview.totalDebtMinor === 0 &&
@@ -97,36 +99,31 @@ export default async function OverviewPage() {
       <PageHeader
         eyebrow="Dashboard"
         title="Overview"
-        description="Your net worth, spending, portfolio, and debt at a glance."
+        description="Your net worth, cash, spending, portfolio, and debt at a glance."
       />
 
       {isEmpty ? (
         <EmptyState
           icon={Receipt}
           title="No data yet"
-          description="Import your transactions and holdings to populate your dashboard. Head to Import to upload a CSV."
+          description="Add your bank balance in Settings and import your holdings to populate your dashboard."
         />
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
             <StatCard
               label="Net worth"
               value={fmt(overview.netWorthMinor)}
               delta={netWorthDelta}
               sparkline={sparkline.length > 1 ? sparkline : undefined}
             />
+            <StatCard label="Cash" value={fmt(overview.cashMinor)} />
+            <StatCard label="Portfolio value" value={fmt(overview.portfolioValueMinor)} />
+            <StatCard label="Total debt" value={fmt(overview.totalDebtMinor)} />
             <StatCard
               label="This month's spend"
               value={fmt(overview.monthSpendMinor)}
               delta={spendDelta}
-            />
-            <StatCard
-              label="Portfolio value"
-              value={fmt(overview.portfolioValueMinor)}
-            />
-            <StatCard
-              label="Total debt"
-              value={fmt(overview.totalDebtMinor)}
             />
           </div>
 

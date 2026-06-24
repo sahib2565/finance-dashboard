@@ -1,29 +1,23 @@
 /**
  * Analytics aggregations (TASK_BOARD T3.8).
  *
- *  - getOverview(): KPI bundle (net worth, month spend, portfolio value, total debt) + a
- *    last-12-month net-worth series.
+ *  - getOverview(): KPI bundle (net worth, cash, month spend, portfolio value, total debt) +
+ *    a last-12-month net-worth series.
  *  - getSpendByCategory(range): debits grouped by category with share-of-total.
  *  - getSpendTrend(range): monthly spend + income (last 12 months by default).
  *  - getTopMerchants(range, limit): debits grouped by description.
  *
- * v1 documented proxies (no cash account is tracked yet):
- *  - netWorthMinor = portfolio.totalValueMinor − Σ(debt balances). Cash is NOT modeled.
- *  - netWorthSeries = last-12-months CUMULATIVE net cashflow (Σ income − Σ spend), a proxy
- *    for net-worth-over-time until historical balance snapshots exist.
+ * Net worth = Σ(cash accounts) + portfolio.totalValueMinor − Σ(debt remaining).
+ * netWorthSeries = last-12-months CUMULATIVE net cashflow (Σ income − Σ spend), a proxy
+ *   for net-worth-over-time until historical balance snapshots exist.
  *
  * Pure aggregation helpers (DB-free) are exported so the math is unit-testable.
  */
 import { and, asc, desc, eq, gte, lte, sql } from 'drizzle-orm';
-import {
-  endOfMonth,
-  format,
-  startOfMonth,
-  subMonths,
-} from 'date-fns';
+import { endOfMonth, format, startOfMonth, subMonths } from 'date-fns';
 
 import { db } from '@/lib/db';
-import { categories, debts, transactions } from '@/lib/db/schema';
+import { categories, transactions } from '@/lib/db/schema';
 import type {
   CategorySpend,
   DateRange,
@@ -33,6 +27,8 @@ import type {
 } from '@/lib/types';
 
 import { getPortfolio } from './portfolio';
+import { listDebts } from './debt';
+import { cashTotalMinor } from './cash';
 
 // ---------------------------------------------------------------------------
 // Pure aggregation helpers (DB-free, testable)
@@ -97,7 +93,6 @@ export function cumulativeNetCashflow(
   return months.map((period) => {
     const entry = trend.get(period) ?? { spend: 0, income: 0 };
     running += entry.income - entry.spend;
-    // Anchor each point to the last day of its month.
     return { date: `${period}-01`, valueMinor: running };
   });
 }
@@ -136,12 +131,15 @@ export async function getOverview(): Promise<OverviewSummary> {
   const currency = portfolio.currency;
   const portfolioValueMinor = portfolio.totalValueMinor;
 
-  // Total debt.
-  const debtRows = await db.select({ balanceMinor: debts.balanceMinor }).from(debts);
-  const totalDebtMinor = debtRows.reduce((acc, d) => acc + d.balanceMinor, 0);
+  // Total debt = sum of each debt's REMAINING amount (auto-advanced by elapsed months).
+  const debtList = await listDebts();
+  const totalDebtMinor = debtList.reduce((acc, d) => acc + d.remainingMinor, 0);
 
-  // v1: net worth = portfolio − debt (no cash account tracked).
-  const netWorthMinor = portfolioValueMinor - totalDebtMinor;
+  // Combined cash across all bank accounts.
+  const cashMinor = await cashTotalMinor();
+
+  // Net worth = cash + portfolio − debt.
+  const netWorthMinor = cashMinor + portfolioValueMinor - totalDebtMinor;
 
   // Current vs previous month spend.
   const curFrom = format(startOfMonth(now), 'yyyy-MM-dd');
@@ -166,6 +164,7 @@ export async function getOverview(): Promise<OverviewSummary> {
   return {
     currency,
     netWorthMinor,
+    cashMinor,
     portfolioValueMinor,
     monthSpendMinor,
     totalDebtMinor,
@@ -214,7 +213,6 @@ export async function getSpendTrend(range?: DateRange): Promise<SpendTrendPoint[
   const txns = await fetchTxns(from, to);
   const trend = monthlyTrend(txns);
 
-  // Build a contiguous month list across the range so gaps render as zeros.
   const months = monthsBetween(from, to);
   return months.map((period) => {
     const entry = trend.get(period) ?? { spend: 0, income: 0 };
@@ -222,10 +220,7 @@ export async function getSpendTrend(range?: DateRange): Promise<SpendTrendPoint[
   });
 }
 
-export async function getTopMerchants(
-  range?: DateRange,
-  limit = 10,
-): Promise<MerchantSpend[]> {
+export async function getTopMerchants(range?: DateRange, limit = 10): Promise<MerchantSpend[]> {
   const { from, to } = resolveRange(range);
 
   const rows = await db
@@ -272,7 +267,6 @@ export function monthsBetween(from: string, to: string): string[] {
   const end = startOfMonth(new Date(to));
   const out: string[] = [];
   let cursor = start;
-  // Guard against inverted ranges / runaway loops.
   for (let i = 0; i < 600 && cursor.getTime() <= end.getTime(); i++) {
     out.push(format(cursor, 'yyyy-MM'));
     cursor = startOfMonth(subMonths(cursor, -1));

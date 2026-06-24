@@ -30,6 +30,7 @@ export interface TimePoint {
 export interface OverviewSummary {
   currency: string;
   netWorthMinor: number;
+  cashMinor: number;
   portfolioValueMinor: number;
   monthSpendMinor: number;
   totalDebtMinor: number;
@@ -85,40 +86,47 @@ export interface PortfolioSummary {
   allocation: AllocationSlice[];
 }
 
-// ---- Debt ----
-export type DebtType = 'credit_card' | 'loan' | 'mortgage' | 'other';
-export interface AmortizationRow {
-  period: number;
-  date: string;
-  paymentMinor: number;
-  principalMinor: number;
-  interestMinor: number;
-  balanceMinor: number;
-}
+// ---- Debt (European model: monthly payment + TAEG + months left) ----
 export interface DebtView {
   id: string;
   name: string;
-  type: DebtType;
-  balanceMinor: number;
+  monthlyPaymentMinor: number;
+  taeg: number; // effective annual rate %, e.g. 8.25
+  monthsTotal: number; // installments tracked (the "months left" entered at creation)
+  monthsPaid: number; // auto-advanced from startDate
+  monthsRemaining: number;
+  totalSumMinor: number; // monthlyPayment × monthsTotal
+  paidMinor: number; // monthlyPayment × monthsPaid
+  remainingMinor: number; // totalSum − paid
+  completionPct: number; // 0..1
+  principalMinor: number; // present value via TAEG
+  totalInterestMinor: number; // totalSum − principal
+  startDate: string; // ISO date
+  payoffDate: string | null; // startDate + monthsTotal
   currency: string;
-  apr: number; // percent, e.g. 19.99
-  minPaymentMinor: number;
-  monthlyInterestMinor: number;
-  payoffDate: string | null;
-  monthsToPayoff: number | null;
-  totalInterestMinor: number;
-  dueDay: number | null;
-  schedule?: AmortizationRow[];
 }
 export interface DebtInput {
   id?: string;
   name: string;
-  type: DebtType;
+  monthlyPaymentMinor: number;
+  taeg: number;
+  monthsTotal: number; // "months left"
+  startDate?: string; // defaults to today on create
+  currency?: string;
+}
+
+// ---- Cash / bank accounts ----
+export interface CashAccount {
+  id: string;
+  name: string;
+  balanceMinor: number;
+  currency: string;
+}
+export interface CashAccountInput {
+  id?: string;
+  name: string;
   balanceMinor: number;
   currency?: string;
-  apr: number;
-  minPaymentMinor: number;
-  dueDay?: number | null;
 }
 
 // ---- Projections ----

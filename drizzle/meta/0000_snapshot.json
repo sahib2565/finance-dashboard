@@ -1,9 +1,63 @@
 {
-  "id": "65b3aa3c-bd39-4075-ac2a-2348ea091aa3",
+  "id": "d791985d-2c5a-4693-aac4-ca6a56a1d117",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
+    "public.cash_accounts": {
+      "name": "cash_accounts",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "balance_minor": {
+          "name": "balance_minor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "currency": {
+          "name": "currency",
+          "type": "char(3)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'EUR'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.categories": {
       "name": "categories",
       "schema": "",
@@ -240,17 +294,28 @@
           "primaryKey": false,
           "notNull": true
         },
-        "type": {
-          "name": "type",
-          "type": "debt_type",
-          "typeSchema": "public",
+        "monthly_payment_minor": {
+          "name": "monthly_payment_minor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "taeg": {
+          "name": "taeg",
+          "type": "numeric(6, 3)",
           "primaryKey": false,
           "notNull": true,
-          "default": "'other'"
+          "default": "'0'"
         },
-        "balance_minor": {
-          "name": "balance_minor",
-          "type": "bigint",
+        "months_total": {
+          "name": "months_total",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "start_date": {
+          "name": "start_date",
+          "type": "date",
           "primaryKey": false,
           "notNull": true
         },
@@ -259,33 +324,7 @@
           "type": "char(3)",
           "primaryKey": false,
           "notNull": true,
-          "default": "'USD'"
-        },
-        "apr": {
-          "name": "apr",
-          "type": "numeric(6, 3)",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'0'"
-        },
-        "min_payment_minor": {
-          "name": "min_payment_minor",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "due_day": {
-          "name": "due_day",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "opened_on": {
-          "name": "opened_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
+          "default": "'EUR'"
         },
         "created_at": {
           "name": "created_at",
@@ -647,7 +686,7 @@
           "type": "char(3)",
           "primaryKey": false,
           "notNull": true,
-          "default": "'USD'"
+          "default": "'EUR'"
         },
         "default_return_pct": {
           "name": "default_return_pct",
@@ -867,16 +906,6 @@
         "equity",
         "etf",
         "crypto",
-        "other"
-      ]
-    },
-    "public.debt_type": {
-      "name": "debt_type",
-      "schema": "public",
-      "values": [
-        "credit_card",
-        "loan",
-        "mortgage",
         "other"
       ]
     },

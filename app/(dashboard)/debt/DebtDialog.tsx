@@ -6,8 +6,8 @@ import { Plus, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 
 import { deleteDebt, upsertDebt } from "@/app/actions/debts"
-import type { DebtType, DebtView } from "@/lib/types"
-import { Button } from "@/components/ui/button"
+import type { DebtView } from "@/lib/types"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
@@ -20,34 +20,25 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 
-const DEBT_TYPES: { value: DebtType; label: string }[] = [
-  { value: "credit_card", label: "Credit card" },
-  { value: "loan", label: "Loan" },
-  { value: "mortgage", label: "Mortgage" },
-  { value: "other", label: "Other" },
-]
-
-/** Major-units (e.g. "1,800.50") → integer minor units. Client-side; no server money import. */
+/** Major-units → integer minor units. Client-side; no server money import. */
 function toMinorClient(value: string): number {
   const n = Number.parseFloat(value)
   if (!Number.isFinite(n)) return 0
   return Math.round(n * 100)
 }
 
+function fmtClient(minor: number, currency: string): string {
+  try {
+    return new Intl.NumberFormat(undefined, { style: "currency", currency }).format(minor / 100)
+  } catch {
+    return (minor / 100).toFixed(2)
+  }
+}
+
 export type DebtDialogProps = {
-  /** Existing debt to edit; omit for a create dialog. */
   debt?: DebtView
-  /** Base currency to stamp on new debts. */
   currency: string
-  /** Render-prop trigger; defaults to an "Add debt" button. */
   trigger?: React.ReactNode
 }
 
@@ -61,16 +52,14 @@ export function DebtDialog({ debt, currency, trigger }: DebtDialogProps) {
           trigger != null ? (
             (trigger as React.ReactElement)
           ) : (
-            <Button size="sm">
+            <button className={buttonVariants({ size: "sm" })}>
               <Plus />
               Add debt
-            </Button>
+            </button>
           )
         }
       />
       <DialogContent>
-        {/* Keyed by `open` so the form remounts and re-seeds initial state each
-            time it opens — no reset-in-effect needed. */}
         {open && (
           <DebtForm
             key={debt?.id ?? "new"}
@@ -98,22 +87,31 @@ function DebtForm({
   const isEdit = Boolean(debt)
 
   const [name, setName] = React.useState(debt?.name ?? "")
-  const [type, setType] = React.useState<DebtType>(debt?.type ?? "credit_card")
-  const [balance, setBalance] = React.useState(
-    debt ? String(debt.balanceMinor / 100) : ""
+  const [monthlyPayment, setMonthlyPayment] = React.useState(
+    debt ? String(debt.monthlyPaymentMinor / 100) : ""
   )
-  const [apr, setApr] = React.useState(debt ? String(debt.apr) : "")
-  const [minPayment, setMinPayment] = React.useState(
-    debt ? String(debt.minPaymentMinor / 100) : ""
+  const [taeg, setTaeg] = React.useState(debt ? String(debt.taeg) : "")
+  // "Months left" is always interpreted as of now, so editing shows the current remaining.
+  const [monthsLeft, setMonthsLeft] = React.useState(
+    debt ? String(debt.monthsRemaining) : ""
   )
-  const [dueDay, setDueDay] = React.useState(
-    debt?.dueDay != null ? String(debt.dueDay) : ""
-  )
+
+  const paymentMinor = toMinorClient(monthlyPayment)
+  const months = Number.parseInt(monthsLeft, 10) || 0
+  const totalPreview = paymentMinor * months
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!name.trim()) {
-      toast.error("Give the debt a name")
+      toast.error("Give the debt a description")
+      return
+    }
+    if (paymentMinor <= 0) {
+      toast.error("Enter a monthly payment")
+      return
+    }
+    if (months <= 0) {
+      toast.error("Enter how many months are left")
       return
     }
     startTransition(async () => {
@@ -121,12 +119,12 @@ function DebtForm({
         await upsertDebt({
           id: debt?.id,
           name: name.trim(),
-          type,
-          balanceMinor: toMinorClient(balance),
+          monthlyPaymentMinor: paymentMinor,
+          taeg: Number.parseFloat(taeg) || 0,
+          monthsTotal: months,
+          // "Months left" is stated as of today → re-anchor the auto-advancing progress.
+          startDate: new Date().toISOString().slice(0, 10),
           currency,
-          apr: Number.parseFloat(apr) || 0,
-          minPaymentMinor: toMinorClient(minPayment),
-          dueDay: dueDay ? Number.parseInt(dueDay, 10) : null,
         })
         toast.success(isEdit ? "Debt updated" : "Debt added")
         onDone()
@@ -156,95 +154,75 @@ function DebtForm({
       <DialogHeader>
         <DialogTitle>{isEdit ? "Edit debt" : "Add debt"}</DialogTitle>
         <DialogDescription>
-          Amounts are entered in {currency} major units.
+          Enter the monthly payment, TAEG, and months left — the total and payoff are computed for
+          you.
         </DialogDescription>
       </DialogHeader>
 
       <form onSubmit={onSubmit} className="grid gap-4">
         <div className="grid gap-2">
-          <Label htmlFor="debt-name">Name</Label>
+          <Label htmlFor="debt-name">Description</Label>
           <Input
             id="debt-name"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. Visa card"
+            placeholder="e.g. Car loan — Fiat 500"
             autoFocus
           />
         </div>
 
+        <div className="grid grid-cols-2 gap-3">
+          <div className="grid gap-2">
+            <Label htmlFor="debt-payment">Monthly payment ({currency})</Label>
+            <Input
+              id="debt-payment"
+              type="number"
+              step="0.01"
+              min="0"
+              inputMode="decimal"
+              value={monthlyPayment}
+              onChange={(e) => setMonthlyPayment(e.target.value)}
+              placeholder="0.00"
+            />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="debt-taeg">TAEG %</Label>
+            <Input
+              id="debt-taeg"
+              type="number"
+              step="0.01"
+              min="0"
+              inputMode="decimal"
+              value={taeg}
+              onChange={(e) => setTaeg(e.target.value)}
+              placeholder="8.25"
+            />
+          </div>
+        </div>
+
         <div className="grid gap-2">
-          <Label>Type</Label>
-          <Select value={type} onValueChange={(v) => setType(v as DebtType)}>
-            <SelectTrigger className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {DEBT_TYPES.map((t) => (
-                <SelectItem key={t.value} value={t.value}>
-                  {t.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <Label htmlFor="debt-months">Months left</Label>
+          <Input
+            id="debt-months"
+            type="number"
+            min="1"
+            step="1"
+            inputMode="numeric"
+            value={monthsLeft}
+            onChange={(e) => setMonthsLeft(e.target.value)}
+            placeholder="24"
+          />
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          <div className="grid gap-2">
-            <Label htmlFor="debt-balance">Balance</Label>
-            <Input
-              id="debt-balance"
-              type="number"
-              step="0.01"
-              min="0"
-              inputMode="decimal"
-              value={balance}
-              onChange={(e) => setBalance(e.target.value)}
-              placeholder="0.00"
-            />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="debt-apr">APR %</Label>
-            <Input
-              id="debt-apr"
-              type="number"
-              step="0.01"
-              min="0"
-              inputMode="decimal"
-              value={apr}
-              onChange={(e) => setApr(e.target.value)}
-              placeholder="19.99"
-            />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-3">
-          <div className="grid gap-2">
-            <Label htmlFor="debt-min">Min. payment</Label>
-            <Input
-              id="debt-min"
-              type="number"
-              step="0.01"
-              min="0"
-              inputMode="decimal"
-              value={minPayment}
-              onChange={(e) => setMinPayment(e.target.value)}
-              placeholder="0.00"
-            />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="debt-due">Due day (1–31)</Label>
-            <Input
-              id="debt-due"
-              type="number"
-              min="1"
-              max="31"
-              inputMode="numeric"
-              value={dueDay}
-              onChange={(e) => setDueDay(e.target.value)}
-              placeholder="optional"
-            />
-          </div>
-        </div>
+        {totalPreview > 0 && (
+          <p className="rounded-md border border-border bg-secondary/40 px-3 py-2 text-sm text-muted-foreground">
+            Total to pay:{" "}
+            <span className="font-medium tabular text-foreground">
+              {fmtClient(totalPreview, currency)}
+            </span>{" "}
+            over {months} {months === 1 ? "month" : "months"}.
+          </p>
+        )}
 
         <DialogFooter className="items-center">
           {isEdit && (
@@ -259,9 +237,7 @@ function DebtForm({
               Delete
             </Button>
           )}
-          <DialogClose render={<Button type="button" variant="outline" />}>
-            Cancel
-          </DialogClose>
+          <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
           <Button type="submit" disabled={isPending}>
             {isPending ? "Saving…" : isEdit ? "Save changes" : "Add debt"}
           </Button>

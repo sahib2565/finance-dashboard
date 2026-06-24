@@ -1,8 +1,16 @@
 CREATE TYPE "public"."amount_sign" AS ENUM('any', 'debit', 'credit');--> statement-breakpoint
 CREATE TYPE "public"."asset_type" AS ENUM('equity', 'etf', 'crypto', 'other');--> statement-breakpoint
-CREATE TYPE "public"."debt_type" AS ENUM('credit_card', 'loan', 'mortgage', 'other');--> statement-breakpoint
 CREATE TYPE "public"."match_type" AS ENUM('contains', 'equals', 'regex');--> statement-breakpoint
 CREATE TYPE "public"."txn_type" AS ENUM('debit', 'credit');--> statement-breakpoint
+CREATE TABLE "cash_accounts" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"name" text NOT NULL,
+	"balance_minor" bigint DEFAULT 0 NOT NULL,
+	"currency" char(3) DEFAULT 'EUR' NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE "categories" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"name" text NOT NULL,
@@ -36,13 +44,11 @@ CREATE TABLE "debt_payments" (
 CREATE TABLE "debts" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"name" text NOT NULL,
-	"type" "debt_type" DEFAULT 'other' NOT NULL,
-	"balance_minor" bigint NOT NULL,
-	"currency" char(3) DEFAULT 'USD' NOT NULL,
-	"apr" numeric(6, 3) DEFAULT '0' NOT NULL,
-	"min_payment_minor" bigint DEFAULT 0 NOT NULL,
-	"due_day" integer,
-	"opened_on" date,
+	"monthly_payment_minor" bigint NOT NULL,
+	"taeg" numeric(6, 3) DEFAULT '0' NOT NULL,
+	"months_total" integer NOT NULL,
+	"start_date" date NOT NULL,
+	"currency" char(3) DEFAULT 'EUR' NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
@@ -90,7 +96,7 @@ CREATE TABLE "securities" (
 --> statement-breakpoint
 CREATE TABLE "settings" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"base_currency" char(3) DEFAULT 'USD' NOT NULL,
+	"base_currency" char(3) DEFAULT 'EUR' NOT NULL,
 	"default_return_pct" numeric(6, 3) DEFAULT '7' NOT NULL,
 	"default_contribution_minor" bigint DEFAULT 0 NOT NULL,
 	"price_refresh_minutes" integer DEFAULT 15 NOT NULL,
