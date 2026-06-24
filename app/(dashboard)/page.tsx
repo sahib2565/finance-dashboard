@@ -1,0 +1,183 @@
+import { ArrowLeftRight, Receipt } from "lucide-react"
+
+import { getOverview, getTopMerchants } from "@/app/actions/analytics"
+import { getSettings } from "@/app/actions/settings"
+import type { MerchantSpend, OverviewSummary } from "@/lib/types"
+import { formatCurrency, formatPercent, fromMinor } from "@/lib/money"
+import { PageHeader } from "@/components/shell"
+import { SectionCard } from "@/components/ui/section-card"
+import { StatCard } from "@/components/ui/stat-card"
+import { EmptyState } from "@/components/states"
+import { NetWorthChart, type NetWorthDatum } from "@/components/charts/NetWorthChart"
+
+// Reads data → must be dynamic so the build never calls the DB.
+export const dynamic = "force-dynamic"
+
+const ZERO_OVERVIEW: OverviewSummary = {
+  currency: "EUR",
+  netWorthMinor: 0,
+  portfolioValueMinor: 0,
+  monthSpendMinor: 0,
+  totalDebtMinor: 0,
+  monthSpendDeltaPct: 0,
+  netWorthSeries: [],
+}
+
+function monthDayLabel(iso: string): string {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return iso
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" })
+}
+
+export default async function OverviewPage() {
+  let overview = ZERO_OVERVIEW
+  let merchants: MerchantSpend[] = []
+  let currency = "EUR"
+  let loadError = false
+
+  try {
+    const settings = await getSettings()
+    currency = settings.baseCurrency || "EUR"
+  } catch {
+    // fall back to EUR base currency
+  }
+
+  try {
+    overview = await getOverview()
+    currency = overview.currency || currency
+  } catch {
+    loadError = true
+  }
+
+  try {
+    merchants = await getTopMerchants(undefined, 6)
+  } catch {
+    merchants = []
+  }
+
+  const fmt = (minor: number) => formatCurrency(minor, currency)
+
+  // Net-worth delta + sparkline derived from the series (no separate delta in the DTO).
+  const series = overview.netWorthSeries ?? []
+  const sparkline = series.map((p) => fromMinor(p.valueMinor))
+  const firstNw = series[0]?.valueMinor
+  const lastNw = series[series.length - 1]?.valueMinor
+  const netWorthDelta =
+    series.length > 1 && firstNw != null && lastNw != null && firstNw !== 0
+      ? {
+          value: formatPercent((lastNw - firstNw) / Math.abs(firstNw), 1),
+          positive: lastNw >= firstNw,
+          srLabel: "since start of period",
+        }
+      : undefined
+
+  // Spend delta: a rise in spend is financially negative.
+  const spendDelta = {
+    value: formatPercent(Math.abs(overview.monthSpendDeltaPct), 1),
+    positive: overview.monthSpendDeltaPct <= 0,
+    srLabel: "vs last month",
+  }
+
+  const nwChartData: NetWorthDatum[] = series.map((p) => ({
+    label: monthDayLabel(p.date),
+    value: fromMinor(p.valueMinor),
+  }))
+
+  const isEmpty =
+    !loadError &&
+    overview.netWorthMinor === 0 &&
+    overview.portfolioValueMinor === 0 &&
+    overview.monthSpendMinor === 0 &&
+    overview.totalDebtMinor === 0 &&
+    series.length === 0 &&
+    merchants.length === 0
+
+  return (
+    <div className="space-y-8">
+      <PageHeader
+        eyebrow="Dashboard"
+        title="Overview"
+        description="Your net worth, spending, portfolio, and debt at a glance."
+      />
+
+      {isEmpty ? (
+        <EmptyState
+          icon={Receipt}
+          title="No data yet"
+          description="Import your transactions and holdings to populate your dashboard. Head to Import to upload a CSV."
+        />
+      ) : (
+        <>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <StatCard
+              label="Net worth"
+              value={fmt(overview.netWorthMinor)}
+              delta={netWorthDelta}
+              sparkline={sparkline.length > 1 ? sparkline : undefined}
+            />
+            <StatCard
+              label="This month's spend"
+              value={fmt(overview.monthSpendMinor)}
+              delta={spendDelta}
+            />
+            <StatCard
+              label="Portfolio value"
+              value={fmt(overview.portfolioValueMinor)}
+            />
+            <StatCard
+              label="Total debt"
+              value={fmt(overview.totalDebtMinor)}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+            <SectionCard
+              title="Net worth over time"
+              description="Trailing snapshots of total assets minus liabilities."
+              className="lg:col-span-2"
+            >
+              <NetWorthChart data={nwChartData} currency={currency} />
+            </SectionCard>
+
+            <SectionCard
+              title="Recent activity"
+              description="Your most frequent merchants this period."
+              noBodyPadding
+            >
+              {merchants.length === 0 ? (
+                <div className="px-5 pb-5">
+                  <EmptyState
+                    icon={ArrowLeftRight}
+                    title="No activity yet"
+                    description="Imported transactions will appear here."
+                  />
+                </div>
+              ) : (
+                <ul className="divide-y divide-border">
+                  {merchants.map((m) => (
+                    <li
+                      key={m.description}
+                      className="flex items-center justify-between gap-4 px-5 py-3"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-foreground">
+                          {m.description}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {m.count} {m.count === 1 ? "transaction" : "transactions"}
+                        </p>
+                      </div>
+                      <span className="shrink-0 text-sm font-medium tabular text-foreground">
+                        {fmt(m.amountMinor)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </SectionCard>
+          </div>
+        </>
+      )}
+    </div>
+  )
+}

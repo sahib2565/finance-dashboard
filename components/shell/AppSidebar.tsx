@@ -1,0 +1,95 @@
+"use client"
+
+import * as React from "react"
+import Link from "next/link"
+import { usePathname } from "next/navigation"
+import { LineChart } from "lucide-react"
+
+import { cn } from "@/lib/utils"
+import { NAV } from "@/components/shell/nav"
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+} from "@/components/ui/sidebar"
+
+/**
+ * Determine the active nav item. The "/" Overview entry only matches exactly;
+ * every other entry matches its prefix so nested routes stay highlighted.
+ */
+function isActiveHref(pathname: string, href: string): boolean {
+  if (href === "/") return pathname === "/"
+  return pathname === href || pathname.startsWith(`${href}/`)
+}
+
+export function AppSidebar({
+  ...props
+}: React.ComponentProps<typeof Sidebar>) {
+  const pathname = usePathname()
+
+  return (
+    <Sidebar collapsible="icon" {...props}>
+      <SidebarHeader>
+        <Link
+          href="/"
+          className="flex items-center gap-2 rounded-lg px-2 py-1.5 outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+        >
+          <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary">
+            <LineChart className="size-4" />
+          </span>
+          <span className="font-heading text-sm font-semibold text-sidebar-accent-foreground group-data-[collapsible=icon]:hidden">
+            Finance
+          </span>
+        </Link>
+      </SidebarHeader>
+
+      <SidebarContent>
+        <SidebarGroup>
+          <SidebarGroupLabel>Navigation</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {NAV.map((item) => {
+                const active = isActiveHref(pathname, item.href)
+                const Icon = item.icon
+                return (
+                  <SidebarMenuItem key={item.href}>
+                    <SidebarMenuButton
+                      isActive={active}
+                      tooltip={item.title}
+                      // ≥40px hit target on touch; active uses accent text on
+                      // the accent-subtle bg (data-active styling from sidebar).
+                      className={cn(
+                        "h-10 gap-3 px-3 text-[0.9375rem] text-sidebar-foreground",
+                        "data-active:bg-sidebar-accent data-active:text-primary",
+                        "[&_svg]:size-[18px] data-active:[&_svg]:text-primary"
+                      )}
+                      render={
+                        <Link href={item.href} aria-current={active ? "page" : undefined}>
+                          <Icon aria-hidden="true" />
+                          <span>{item.title}</span>
+                        </Link>
+                      }
+                    />
+                  </SidebarMenuItem>
+                )
+              })}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+      </SidebarContent>
+
+      <SidebarFooter>
+        <p className="px-3 py-1 text-xs text-text-muted group-data-[collapsible=icon]:hidden">
+          v1.0
+        </p>
+      </SidebarFooter>
+    </Sidebar>
+  )
+}

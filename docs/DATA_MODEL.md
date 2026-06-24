@@ -1,0 +1,374 @@
+# Data Model & CSV Contracts
+
+> The database schema, the two CSV ingestion contracts, money representation, and the dedupe strategy.
+> This is a **contract**: code conforms to it; changes happen here first (same PR). Companion to
+> [../MASTER_PLAN.md](../MASTER_PLAN.md). Owner: **Data/DB agent** (CSV specs co-owned with Backend).
+
+> ⚠️ The exact CSV columns below are a **proposed default**. They will be finalized in task
+> [T0.2](TASK_BOARD.md) against the owner's *real* exports. Bring 5–10 anonymized rows of each file.
+
+---
+
+## 1. Core principles for the data layer
+
+1. **Money = integer minor units.** Every monetary column stores an integer in the currency's smallest
+   unit (e.g. cents for USD) as `bigint`, plus a `currency` (ISO‑4217) where relevant. No floats, ever.
+   Display formatting and decimal math happen in code via a decimal/money library.
+2. **Dates are dates.** Store `date` for calendar events (transaction date) and `timestamptz` for
+   machine events (price capture, created/updated). Persist the original raw string when parsing is lossy.
+3. **Idempotent ingestion.** Every importable row has a deterministic **dedupe key**; ingestion upserts
+   on that key so re-uploading a file never duplicates.
+4. **Preserve the source.** Keep `raw_description` / `source_file` / `imported_at` so we can re-derive,
+   audit, and debug categorization without re-uploading.
+5. **Human overrides win.** A manual category override on a transaction is flagged and never overwritten
+   by the rules engine on re-import.
+
+---
+
+## 2. Entity-relationship overview
+
+```mermaid
+erDiagram
+    CATEGORIES ||--o{ CATEGORIES : "parent_of"
+    CATEGORIES ||--o{ TRANSACTIONS : "categorizes"
+    CATEGORIES ||--o{ CATEGORIZATION_RULES : "targets"
+    SECURITIES ||--o{ HOLDINGS : "held_as"
+    SECURITIES ||--o{ PRICE_SNAPSHOTS : "priced_by"
+    DEBTS ||--o{ DEBT_PAYMENTS : "receives"
+    SETTINGS ||..|| SETTINGS : "singleton"
+
+    TRANSACTIONS {
+        uuid id PK
+        date txn_date
+        text description
+        text raw_description
+        bigint amount_minor
+        char currency
+        text type "debit|credit"
+        uuid category_id FK
+        boolean category_locked
+        text account
+        text dedupe_key UK
+        text source_file
+        timestamptz imported_at
+    }
+    CATEGORIES {
+        uuid id PK
+        text name
+        uuid parent_id FK
+        text color
+        text icon
+        boolean is_income
+    }
+    CATEGORIZATION_RULES {
+        uuid id PK
+        text match_type "contains|equals|regex"
+        text pattern
+        text amount_sign "any|debit|credit"
+        uuid category_id FK
+        int priority
+        boolean enabled
+    }
+    SECURITIES {
+        uuid id PK
+        text ticker UK
+        text name
+        text asset_type "equity|etf|crypto|other"
+        char currency
+    }
+    HOLDINGS {
+        uuid id PK
+        uuid security_id FK
+        numeric quantity
+        bigint cost_basis_minor
+        char currency
+        date purchase_date
+        text account
+        text dedupe_key UK
+        text source_file
+        timestamptz imported_at
+    }
+    PRICE_SNAPSHOTS {
+        uuid id PK
+        uuid security_id FK
+        bigint price_minor
+        char currency
+        timestamptz captured_at
+        text source
+    }
+    DEBTS {
+        uuid id PK
+        text name
+        text type "credit_card|loan|mortgage|other"
+        bigint balance_minor
+        char currency
+        numeric apr
+        bigint min_payment_minor
+        int due_day
+        date opened_on
+    }
+    DEBT_PAYMENTS {
+        uuid id PK
+        uuid debt_id FK
+        date paid_on
+        bigint amount_minor
+        bigint principal_minor
+        bigint interest_minor
+    }
+    PROJECTION_SCENARIOS {
+        uuid id PK
+        text name
+        numeric annual_return_pct
+        bigint monthly_contribution_minor
+        int horizon_years
+        numeric volatility_pct
+        jsonb extra
+    }
+    SETTINGS {
+        uuid id PK
+        char base_currency
+        numeric default_return_pct
+        bigint default_contribution_minor
+        int price_refresh_minutes
+        text theme
+        timestamptz updated_at
+    }
+```
+
+> If A1 (single-user) changes to multi-user, add a `users` table and a `user_id` FK on every owned
+> table, plus row-level scoping in every query. Designed to be additive.
+
+---
+
+## 3. Table specifications
+
+### `transactions`
+The spine of spending analytics.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | uuid PK | |
+| `txn_date` | date | Calendar date of the transaction. |
+| `description` | text | Cleaned/normalized merchant or memo. |
+| `raw_description` | text | Original string from CSV (for re-categorization). |
+| `amount_minor` | bigint | Integer minor units. Sign convention below. |
+| `currency` | char(3) | ISO‑4217; defaults to base currency if absent. |
+| `type` | text | `debit` (spend) or `credit` (income/refund). |
+| `category_id` | uuid FK → categories | Nullable until categorized. |
+| `category_locked` | boolean | `true` = manual override; rules won't touch it. |
+| `account` | text | Optional source account label. |
+| `dedupe_key` | text **unique** | See §6. |
+| `source_file` | text | Filename of the import. |
+| `imported_at` | timestamptz | |
+
+**Sign convention:** store `amount_minor` as a **positive magnitude** and use `type` for direction
+(`debit` reduces, `credit` increases). Aggregations interpret sign from `type`. (Document this once and
+keep it consistent — mixing signed amounts and a type column is the classic finance-data bug.)
+
+Indexes: `(txn_date)`, `(category_id)`, `unique(dedupe_key)`, optional `(account, txn_date)`.
+
+### `categories`
+Hierarchical (parent/child) so e.g. *Food → Groceries / Dining*.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | uuid PK | |
+| `name` | text | |
+| `parent_id` | uuid FK → categories | Null for top-level. |
+| `color` | text | Token-aligned chart color. |
+| `icon` | text | Icon name. |
+| `is_income` | boolean | Distinguishes income categories from spend. |
+
+### `categorization_rules`
+Ordered rules applied to uncategorized (or unlocked) transactions.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | uuid PK | |
+| `match_type` | text | `contains` \| `equals` \| `regex`. |
+| `pattern` | text | Matched against `raw_description`/`description`. |
+| `amount_sign` | text | `any` \| `debit` \| `credit`. |
+| `category_id` | uuid FK | Target category. |
+| `priority` | int | Lower runs first; first match wins. |
+| `enabled` | boolean | |
+
+### `securities`
+One row per distinct instrument.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | uuid PK | |
+| `ticker` | text **unique** | Normalized (uppercase). |
+| `name` | text | Resolved from provider when possible. |
+| `asset_type` | text | `equity` \| `etf` \| `crypto` \| `other`. |
+| `currency` | char(3) | Quote currency. |
+
+### `holdings`
+The owner's positions (from `stocks.csv`).
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | uuid PK | |
+| `security_id` | uuid FK → securities | |
+| `quantity` | numeric | Fractional shares allowed. |
+| `cost_basis_minor` | bigint | Total cost basis in minor units (or per-share — pick one, document it). |
+| `currency` | char(3) | |
+| `purchase_date` | date | Optional. |
+| `account` | text | Optional brokerage label. |
+| `dedupe_key` | text **unique** | See §6. |
+| `source_file` / `imported_at` | text / timestamptz | |
+
+> Decision to lock in T0.2: is `stocks.csv` **per-lot** (one row per purchase) or **per-position**
+> (one aggregated row per ticker)? This sets the dedupe key and whether `purchase_date` is required.
+
+### `price_snapshots`
+Time series of fetched prices (the cache the worker writes and valuation reads).
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | uuid PK | |
+| `security_id` | uuid FK | |
+| `price_minor` | bigint | Latest quote in minor units. |
+| `currency` | char(3) | |
+| `captured_at` | timestamptz | Powers the "as of" stamp. |
+| `source` | text | Provider name (for debugging/fallbacks). |
+
+Index: `(security_id, captured_at desc)` — fast "latest price per security".
+
+### `debts`
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | uuid PK | |
+| `name` | text | |
+| `type` | text | `credit_card` \| `loan` \| `mortgage` \| `other`. |
+| `balance_minor` | bigint | Current principal outstanding. |
+| `currency` | char(3) | |
+| `apr` | numeric | Annual percentage rate (e.g. 19.99). |
+| `min_payment_minor` | bigint | |
+| `due_day` | int | Day of month (1–31). |
+| `opened_on` | date | Optional. |
+
+### `debt_payments`
+Optional history feeding amortization accuracy.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | uuid PK | |
+| `debt_id` | uuid FK | |
+| `paid_on` | date | |
+| `amount_minor` | bigint | |
+| `principal_minor` / `interest_minor` | bigint | Split for reporting. |
+
+### `projection_scenarios`
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | uuid PK | |
+| `name` | text | |
+| `annual_return_pct` | numeric | e.g. 7.0 |
+| `monthly_contribution_minor` | bigint | |
+| `horizon_years` | int | |
+| `volatility_pct` | numeric | For Monte Carlo (stretch). |
+| `extra` | jsonb | Future-proofing for extra knobs. |
+
+### `settings`
+Single-row config (one per user if A1 changes).
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | uuid PK | |
+| `base_currency` | char(3) | Default USD. |
+| `default_return_pct` | numeric | Projection default. |
+| `default_contribution_minor` | bigint | Projection default. |
+| `price_refresh_minutes` | int | Worker cadence. |
+| `theme` | text | `dark` (default) / `light`. |
+| `updated_at` | timestamptz | |
+
+> The market-data **API key** lives in **env vars**, not this table — secrets are never stored in the DB.
+
+---
+
+## 4. CSV contract — `transactions.csv`
+
+**Canonical fields** (header names are mapped via the upload UI, so the owner's real headers don't have
+to match exactly):
+
+| Canonical field | Required | Example | Notes |
+|---|---|---|---|
+| `date` | ✅ | `2026-03-14` | ISO preferred; mapper accepts common formats and normalizes. |
+| `description` | ✅ | `WHOLE FOODS #123` | Becomes `raw_description`; cleaned into `description`. |
+| `amount` | ✅ | `54.20` or `-54.20` | Parsed to minor units; see sign handling below. |
+| `type` | ⬜ | `debit` / `credit` | If absent, inferred from amount sign or a "debit/credit" column. |
+| `currency` | ⬜ | `USD` | Defaults to `base_currency`. |
+| `account` | ⬜ | `Chase Checking` | Optional grouping. |
+| `category` | ⬜ | `Groceries` | If present, used as the initial category (still overridable). |
+
+**Sign handling (decide in T0.2):** either (a) a signed `amount` (negative = spend) or (b) a separate
+`type`/`debit`/`credit` column. The mapper supports both and normalizes to *positive magnitude + type*.
+
+Example (illustrative header + rows):
+
+```
+date,description,amount,account,category
+2026-03-14,WHOLE FOODS #123,-54.20,Chase Checking,Groceries
+2026-03-15,ACME PAYROLL,2200.00,Chase Checking,Income
+2026-03-16,UBER TRIP,-18.75,Amex,Transport
+```
+
+---
+
+## 5. CSV contract — `stocks.csv`
+
+| Canonical field | Required | Example | Notes |
+|---|---|---|---|
+| `ticker` | ✅ | `AAPL` | Normalized to uppercase; creates a `securities` row if new. |
+| `quantity` | ✅ | `12` or `12.5` | Fractional allowed. |
+| `cost_basis` | ✅ | `1800.00` | Total or per-share — fix the convention in T0.2 and document. |
+| `purchase_date` | ⬜ | `2024-06-01` | Required if `stocks.csv` is per-lot. |
+| `account` | ⬜ | `Fidelity` | Optional brokerage label. |
+| `currency` | ⬜ | `USD` | Quote currency; defaults to base. |
+
+Example (illustrative):
+
+```
+ticker,quantity,cost_basis,purchase_date,account
+AAPL,12,1800.00,2024-06-01,Fidelity
+VTI,30,7200.00,2023-11-15,Fidelity
+MSFT,5,1500.00,2025-02-20,Schwab
+```
+
+Live prices are **not** in this file — they come from the market-data provider into `price_snapshots`.
+
+---
+
+## 6. Dedupe strategy (idempotency)
+
+The dedupe key makes re-imports safe. Proposed defaults (finalize in T0.2 once we see real data):
+
+- **Transactions:** `dedupe_key = hash(txn_date, normalized_raw_description, amount_minor, account)`.
+  Re-importing the same export updates the existing row (e.g. a later category) instead of inserting.
+  - Edge case: true duplicate transactions on the same day (two identical coffees). Mitigation: include
+    a per-(day,key) ordinal *or* trust the bank's transaction id if the export provides one (preferred —
+    if a unique id column exists, use it as the key).
+- **Holdings (per-position):** `dedupe_key = hash(ticker, account)` → re-import overwrites quantity/cost.
+- **Holdings (per-lot):** `dedupe_key = hash(ticker, account, purchase_date, quantity, cost_basis_minor)`.
+
+Ingestion always **upserts** on `dedupe_key`. Manual category overrides (`category_locked = true`) are
+preserved across upserts.
+
+---
+
+## 7. Derived values (computed, not stored unless cached)
+
+| Value | How it's derived | Where |
+|---|---|---|
+| Transaction signed effect | `+amount` if `credit`, `−amount` if `debit` | analytics aggregations (T3.8) |
+| Holding market value | `quantity × latest price_minor` | valuation (T3.5) |
+| Unrealized gain/loss | `market_value − cost_basis` (abs + %) | valuation (T3.5) |
+| Net worth | `Σ portfolio value + known balances − Σ debt balance` | analytics (T3.8) |
+| Debt payoff date | amortization from balance/APR/min payment | debt engine (T3.6) |
+| Projected value | `FV = PV·(1+r)^n + contributions annuity` | projection engine (T3.7) |
+
+Net-worth-over-time may be **snapshotted** (a daily/periodic row) so the chart has history; decide
+whether to add a small `net_worth_snapshots` table in T0.3 if historical net worth is wanted from day one.

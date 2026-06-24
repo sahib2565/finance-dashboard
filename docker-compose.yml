@@ -1,0 +1,68 @@
+# Self-hosted stack: Postgres + one-shot migrate/seed + Next.js app + price-refresh worker.
+#   cp .env.example .env   # then edit as needed
+#   docker compose up --build
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: finance
+      POSTGRES_PASSWORD: finance
+      POSTGRES_DB: finance
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U finance -d finance"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Runs migrations + seed once, then exits. App/worker wait for it to finish.
+  migrate:
+    build:
+      context: .
+      target: worker
+    command: sh -c "pnpm db:migrate && pnpm db:seed"
+    environment:
+      DATABASE_URL: postgresql://finance:finance@db:5432/finance
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  app:
+    build:
+      context: .
+      target: app
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://finance:finance@db:5432/finance
+      MARKET_DATA_PROVIDER: ${MARKET_DATA_PROVIDER:-yahoo}
+      MARKET_DATA_API_KEY: ${MARKET_DATA_API_KEY:-}
+      PRICE_REFRESH_MINUTES: ${PRICE_REFRESH_MINUTES:-15}
+      AUTH_PASSWORD: ${AUTH_PASSWORD:-}
+      AUTH_SECRET: ${AUTH_SECRET:-}
+    ports:
+      - "3000:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  worker:
+    build:
+      context: .
+      target: worker
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://finance:finance@db:5432/finance
+      MARKET_DATA_PROVIDER: ${MARKET_DATA_PROVIDER:-yahoo}
+      MARKET_DATA_API_KEY: ${MARKET_DATA_API_KEY:-}
+      PRICE_REFRESH_MINUTES: ${PRICE_REFRESH_MINUTES:-15}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  pgdata:

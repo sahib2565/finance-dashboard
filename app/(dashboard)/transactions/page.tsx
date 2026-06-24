@@ -1,0 +1,89 @@
+import { ArrowLeftRight } from "lucide-react"
+
+import { listCategories, listTransactions } from "@/app/actions/transactions"
+import { getSettings } from "@/app/actions/settings"
+import type { CategoryView, PaginatedTransactions } from "@/lib/types"
+import { PageHeader } from "@/components/shell"
+import { SectionCard } from "@/components/ui/section-card"
+import { EmptyState } from "@/components/states"
+import { TransactionsTable } from "./TransactionsTable"
+
+export const dynamic = "force-dynamic"
+
+const PAGE_SIZE = 25
+
+const EMPTY: PaginatedTransactions = {
+  rows: [],
+  total: 0,
+  page: 1,
+  pageSize: PAGE_SIZE,
+}
+
+export default async function TransactionsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string; search?: string }>
+}) {
+  const sp = await searchParams
+  const page = Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1)
+  const search = sp.search ?? ""
+
+  let data = EMPTY
+  let categories: CategoryView[] = []
+  let currency = "EUR"
+
+  try {
+    const settings = await getSettings()
+    currency = settings.baseCurrency || "EUR"
+  } catch {
+    /* default EUR */
+  }
+
+  try {
+    data = await listTransactions({
+      page,
+      pageSize: PAGE_SIZE,
+      search: search || undefined,
+    })
+  } catch {
+    data = EMPTY
+  }
+
+  try {
+    categories = await listCategories()
+  } catch {
+    categories = []
+  }
+
+  const isEmpty = data.total === 0 && !search
+
+  return (
+    <div className="space-y-8">
+      <PageHeader
+        eyebrow="Activity"
+        title="Transactions"
+        description="Browse, search, and recategorize your transactions."
+      />
+
+      {isEmpty ? (
+        <EmptyState
+          icon={ArrowLeftRight}
+          title="No transactions yet"
+          description="Import a CSV of your transactions to see them here."
+        />
+      ) : (
+        <SectionCard noBodyPadding contentClassName="p-4 sm:p-5">
+          <TransactionsTable
+            rows={data.rows}
+            categories={categories}
+            total={data.total}
+            page={data.page}
+            pageSize={data.pageSize}
+            currency={currency}
+            initialSearch={search}
+          />
+        </SectionCard>
+      )}
+    </div>
+  )
+}
