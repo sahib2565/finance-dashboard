@@ -69,40 +69,34 @@ export function StatCard({
         )}
       </div>
 
-      <div className="flex items-end justify-between gap-3">
-        <p className="font-heading text-3xl leading-none font-bold tracking-tight tabular sm:text-[2.5rem]">
-          {value}
-        </p>
-        {hasSpark && (
-          <div
-            className="h-10 w-24 shrink-0 self-end"
-            aria-hidden="true"
-          >
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart
-                data={data}
-                margin={{ top: 4, right: 0, bottom: 0, left: 0 }}
-              >
-                <defs>
-                  <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor={sparkColor} stopOpacity={0.35} />
-                    <stop offset="100%" stopColor={sparkColor} stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <Area
-                  type="monotone"
-                  dataKey="v"
-                  stroke={sparkColor}
-                  strokeWidth={1.75}
-                  fill={`url(#${gradientId})`}
-                  isAnimationActive={false}
-                  dot={false}
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        )}
-      </div>
+      {/* Full-width so long numbers get the whole card; wraps only as a last resort. */}
+      <p className="min-w-0 font-heading text-xl leading-tight font-bold tracking-tight tabular break-words">
+        {value}
+      </p>
+
+      {hasSpark && (
+        <div className="-mb-1 h-9 w-full" aria-hidden="true">
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart data={data} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
+              <defs>
+                <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={sparkColor} stopOpacity={0.35} />
+                  <stop offset="100%" stopColor={sparkColor} stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <Area
+                type="monotone"
+                dataKey="v"
+                stroke={sparkColor}
+                strokeWidth={1.75}
+                fill={`url(#${gradientId})`}
+                isAnimationActive={false}
+                dot={false}
+              />
+            </AreaChart>
+          </ResponsiveContainer>
+        </div>
+      )}
 
       {footnote != null && (
         <p className="text-xs text-text-muted">{footnote}</p>

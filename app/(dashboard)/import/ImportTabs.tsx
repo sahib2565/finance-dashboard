@@ -21,6 +21,7 @@ export function ImportTabs() {
           kind="transactions"
           fields={TRANSACTION_FIELDS}
           action={importTransactions}
+          supportsPersonal
         />
       </TabsContent>
 

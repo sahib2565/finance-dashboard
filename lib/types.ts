@@ -32,7 +32,9 @@ export interface OverviewSummary {
   netWorthMinor: number;
   cashMinor: number;
   portfolioValueMinor: number;
-  monthSpendMinor: number;
+  monthSpendMinor: number; // personal-only, this month
+  monthIncomeMinor: number; // personal income, this month
+  monthlyContributionMinor: number; // from settings (the projections contribution)
   totalDebtMinor: number;
   monthSpendDeltaPct: number; // vs previous month, as a fraction (0.12 = +12%)
   netWorthSeries: TimePoint[];
@@ -181,6 +183,7 @@ export interface TransactionView {
   categoryName: string | null;
   categoryColor: string | null;
   categoryLocked: boolean;
+  isPersonal: boolean;
 }
 export interface PaginatedTransactions {
   rows: TransactionView[];

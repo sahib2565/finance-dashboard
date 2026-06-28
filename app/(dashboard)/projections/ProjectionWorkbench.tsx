@@ -2,14 +2,10 @@
 
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import { Save } from "lucide-react"
+import { Save, Wallet } from "lucide-react"
 import { toast } from "sonner"
 
-import {
-  deleteScenario,
-  getProjection,
-  saveScenario,
-} from "@/app/actions/projections"
+import { deleteScenario, getProjection, saveScenario } from "@/app/actions/projections"
 import type {
   ProjectionInput,
   ProjectionResult,
@@ -24,7 +20,7 @@ import { ProjectionChart, type ProjectionDatum } from "@/components/charts/Proje
 
 export type ProjectionWorkbenchProps = {
   currency: string
-  /** Seed defaults (current portfolio value + settings). */
+  /** Seed defaults — currentValueMinor is the LIVE portfolio value (read-only). */
   defaults: {
     currentValueMinor: number
     annualReturnPct: number
@@ -34,7 +30,6 @@ export type ProjectionWorkbenchProps = {
   scenarios: ProjectionScenarioView[]
 }
 
-/** Format integer minor units to a full currency string on the client. */
 function useMoney(currency: string) {
   const nf = React.useMemo(
     () => new Intl.NumberFormat("en-US", { style: "currency", currency }),
@@ -53,12 +48,10 @@ export function ProjectionWorkbench({
   const [isPending, startTransition] = React.useTransition()
   const [isSaving, startSaving] = React.useTransition()
 
-  const [currentMajor, setCurrentMajor] = React.useState(
-    String(defaults.currentValueMinor / 100)
-  )
-  const [annualReturnPct, setAnnualReturnPct] = React.useState(
-    defaults.annualReturnPct
-  )
+  // Current value is taken live from the Portfolio — not editable here.
+  const currentValueMinor = defaults.currentValueMinor
+
+  const [annualReturnPct, setAnnualReturnPct] = React.useState(defaults.annualReturnPct)
   const [contributionMajor, setContributionMajor] = React.useState(
     String(defaults.monthlyContributionMinor / 100)
   )
@@ -68,17 +61,14 @@ export function ProjectionWorkbench({
 
   const buildInput = React.useCallback(
     (): ProjectionInput => ({
-      currentValueMinor: Math.round((Number.parseFloat(currentMajor) || 0) * 100),
+      currentValueMinor,
       annualReturnPct,
-      monthlyContributionMinor: Math.round(
-        (Number.parseFloat(contributionMajor) || 0) * 100
-      ),
+      monthlyContributionMinor: Math.round((Number.parseFloat(contributionMajor) || 0) * 100),
       horizonYears,
     }),
-    [currentMajor, annualReturnPct, contributionMajor, horizonYears]
+    [currentValueMinor, annualReturnPct, contributionMajor, horizonYears]
   )
 
-  // Recompute whenever inputs change (debounced via a transition).
   React.useEffect(() => {
     const input = buildInput()
     startTransition(async () => {
@@ -97,7 +87,7 @@ export function ProjectionWorkbench({
   }))
 
   function applyScenario(s: ProjectionScenarioView) {
-    setCurrentMajor(String(s.currentValueMinor / 100))
+    // Current value stays live from the portfolio; apply the rest.
     setAnnualReturnPct(s.annualReturnPct)
     setContributionMajor(String(s.monthlyContributionMinor / 100))
     setHorizonYears(s.horizonYears)
@@ -135,22 +125,17 @@ export function ProjectionWorkbench({
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <SectionCard
-          title="Assumptions"
-          description="Adjust to model your future portfolio."
-        >
+        <SectionCard title="Assumptions" description="Adjust to model your future portfolio.">
           <div className="space-y-5">
-            <div className="grid gap-2">
-              <Label htmlFor="proj-current">Current value ({currency})</Label>
-              <Input
-                id="proj-current"
-                type="number"
-                step="0.01"
-                min="0"
-                inputMode="decimal"
-                value={currentMajor}
-                onChange={(e) => setCurrentMajor(e.target.value)}
-              />
+            <div className="grid gap-1.5">
+              <Label>Current value</Label>
+              <div className="flex items-center gap-2 rounded-lg border border-border bg-secondary/40 px-3 py-2">
+                <Wallet className="size-4 text-muted-foreground" />
+                <span className="font-heading text-lg font-bold tabular text-foreground">
+                  {fmt(currentValueMinor)}
+                </span>
+                <span className="ml-auto text-xs text-muted-foreground">from Portfolio</span>
+              </div>
             </div>
 
             <div className="grid gap-2">
@@ -216,10 +201,7 @@ export function ProjectionWorkbench({
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <StatCard
-          label="Final value"
-          value={result ? fmt(result.finalValueMinor) : fmt(0)}
-        />
+        <StatCard label="Final value" value={result ? fmt(result.finalValueMinor) : fmt(0)} />
         <StatCard
           label="Total contributed"
           value={result ? fmt(result.totalContributedMinor) : fmt(0)}
@@ -231,10 +213,8 @@ export function ProjectionWorkbench({
             result && result.totalContributedMinor > 0
               ? {
                   value:
-                    (
-                      (result.totalGrowthMinor / result.totalContributedMinor) *
-                      100
-                    ).toFixed(1) + "%",
+                    ((result.totalGrowthMinor / result.totalContributedMinor) * 100).toFixed(1) +
+                    "%",
                   positive: result.totalGrowthMinor >= 0,
                   srLabel: "growth over contributions",
                 }
@@ -263,19 +243,15 @@ export function ProjectionWorkbench({
         noBodyPadding
       >
         {scenarios.length === 0 ? (
-          <p className="px-5 pb-5 text-sm text-muted-foreground">
-            No saved scenarios yet.
-          </p>
+          <p className="px-5 pb-5 text-sm text-muted-foreground">No saved scenarios yet.</p>
         ) : (
           <ul className="divide-y divide-border">
             {scenarios.map((s) => (
               <li key={s.id} className="flex items-center gap-4 px-5 py-3">
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-foreground">
-                    {s.name}
-                  </p>
+                  <p className="truncate text-sm font-medium text-foreground">{s.name}</p>
                   <p className="text-xs text-muted-foreground tabular">
-                    {fmt(s.currentValueMinor)} start · {s.annualReturnPct}% · {fmt(s.monthlyContributionMinor)}/mo · {s.horizonYears}y
+                    {s.annualReturnPct}% · {fmt(s.monthlyContributionMinor)}/mo · {s.horizonYears}y
                   </p>
                 </div>
                 <Button variant="outline" size="sm" onClick={() => applyScenario(s)}>

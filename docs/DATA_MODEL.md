@@ -12,7 +12,8 @@
 > qty × price). Added a **`cash_accounts`** table (name + balance) whose combined total feeds net worth
 > (`net worth = cash + portfolio − debt remaining`). **`debts`** now use the European model —
 > `monthly_payment_minor`, `taeg`, `months_total`, `start_date` (completion auto-advances by elapsed
-> months) — replacing the earlier balance/APR/amortization columns.
+> months) — replacing the earlier balance/APR/amortization columns. Transactions gained an
+> `is_personal` flag (set per-upload; family-tagged rows are excluded from the personal budget).
 
 ---
 

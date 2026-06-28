@@ -11,6 +11,7 @@ import { type CanonicalField, suggestMapping } from "@/lib/schema/csv"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
+import { Switch } from "@/components/ui/switch"
 import {
   Table,
   TableBody,
@@ -38,11 +39,14 @@ export type ImportFlowProps = {
   action: (
     rows: Record<string, string>[],
     mapping: ColumnMapping,
-    fileName: string
+    fileName: string,
+    isPersonal?: boolean
   ) => Promise<ImportResult>
+  /** Show the personal/family toggle (transactions only). */
+  supportsPersonal?: boolean
 }
 
-export function ImportFlow({ kind, fields, action }: ImportFlowProps) {
+export function ImportFlow({ kind, fields, action, supportsPersonal = false }: ImportFlowProps) {
   const router = useRouter()
   const [isPending, startTransition] = React.useTransition()
   const [fileName, setFileName] = React.useState<string | null>(null)
@@ -50,6 +54,7 @@ export function ImportFlow({ kind, fields, action }: ImportFlowProps) {
   const [rows, setRows] = React.useState<Record<string, string>[]>([])
   const [mapping, setMapping] = React.useState<ColumnMapping>({})
   const [result, setResult] = React.useState<ImportResult | null>(null)
+  const [isPersonal, setIsPersonal] = React.useState(true)
   const inputRef = React.useRef<HTMLInputElement>(null)
 
   function reset() {
@@ -109,7 +114,7 @@ export function ImportFlow({ kind, fields, action }: ImportFlowProps) {
     }
     startTransition(async () => {
       try {
-        const res = await action(rows, mapping, fileName ?? `${kind}.csv`)
+        const res = await action(rows, mapping, fileName ?? `${kind}.csv`, isPersonal)
         setResult(res)
         const ok = res.added + res.updated
         if (ok > 0) {
@@ -156,6 +161,25 @@ export function ImportFlow({ kind, fields, action }: ImportFlowProps) {
           </Button>
         )}
       </div>
+
+      {/* Personal/family toggle (transactions only) */}
+      {supportsPersonal && (
+        <div className="flex items-center justify-between gap-4 rounded-lg border border-border bg-secondary/40 px-4 py-3">
+          <div className="space-y-0.5">
+            <Label htmlFor={`personal-${kind}`} className="text-sm">
+              These are my personal transactions
+            </Label>
+            <p className="text-xs text-muted-foreground">
+              Turn off for a family member&apos;s file — family transactions are excluded from your budget.
+            </p>
+          </div>
+          <Switch
+            id={`personal-${kind}`}
+            checked={isPersonal}
+            onCheckedChange={(v) => setIsPersonal(Boolean(v))}
+          />
+        </div>
+      )}
 
       {headers.length > 0 && (
         <>

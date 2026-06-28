@@ -61,6 +61,7 @@ export async function listTransactions(
       categoryName: categories.name,
       categoryColor: categories.color,
       categoryLocked: transactions.categoryLocked,
+      isPersonal: transactions.isPersonal,
     })
     .from(transactions)
     .leftJoin(categories, eq(transactions.categoryId, categories.id))
@@ -81,6 +82,7 @@ export async function listTransactions(
     categoryName: r.categoryName,
     categoryColor: r.categoryColor,
     categoryLocked: r.categoryLocked,
+    isPersonal: r.isPersonal,
   }));
 
   return { rows: view, total, page, pageSize };

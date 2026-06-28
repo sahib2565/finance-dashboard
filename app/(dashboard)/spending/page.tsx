@@ -13,7 +13,7 @@ import { SectionCard } from "@/components/ui/section-card"
 import { EmptyState } from "@/components/states"
 import { CategoryDonut, type CategoryDonutDatum } from "@/components/charts/CategoryDonut"
 import { SpendTrendChart, type SpendTrendDatum } from "@/components/charts/SpendTrendChart"
-import { chartColor } from "@/components/charts/chart-theme"
+import { chartColor } from "@/components/charts/chart-tokens"
 
 export const dynamic = "force-dynamic"
 

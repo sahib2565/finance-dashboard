@@ -13,12 +13,12 @@ import {
 } from '@/lib/server/analytics';
 
 const fixture: TxnFact[] = [
-  { txnDate: '2026-03-14', amountMinor: 5420, type: 'debit', categoryId: 'groceries', description: 'WHOLE FOODS' },
-  { txnDate: '2026-03-15', amountMinor: 220000, type: 'credit', categoryId: 'income', description: 'PAYROLL' },
-  { txnDate: '2026-03-16', amountMinor: 1875, type: 'debit', categoryId: 'transport', description: 'UBER' },
-  { txnDate: '2026-04-02', amountMinor: 3000, type: 'debit', categoryId: 'groceries', description: 'TRADER JOES' },
-  { txnDate: '2026-04-15', amountMinor: 220000, type: 'credit', categoryId: 'income', description: 'PAYROLL' },
-  { txnDate: '2026-04-20', amountMinor: 999, type: 'debit', categoryId: null, description: 'UNKNOWN' },
+  { txnDate: '2026-03-14', amountMinor: 5420, type: 'debit', categoryId: 'groceries', description: 'WHOLE FOODS', isPersonal: true },
+  { txnDate: '2026-03-15', amountMinor: 220000, type: 'credit', categoryId: 'income', description: 'PAYROLL', isPersonal: true },
+  { txnDate: '2026-03-16', amountMinor: 1875, type: 'debit', categoryId: 'transport', description: 'UBER', isPersonal: true },
+  { txnDate: '2026-04-02', amountMinor: 3000, type: 'debit', categoryId: 'groceries', description: 'TRADER JOES', isPersonal: true },
+  { txnDate: '2026-04-15', amountMinor: 220000, type: 'credit', categoryId: 'income', description: 'PAYROLL', isPersonal: true },
+  { txnDate: '2026-04-20', amountMinor: 999, type: 'debit', categoryId: null, description: 'UNKNOWN', isPersonal: true },
 ];
 
 describe('analytics: sums match fixture exactly', () => {

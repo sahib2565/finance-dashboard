@@ -43,6 +43,7 @@ const DEFAULT_RULES: { pattern: string; category: string }[] = [
   { pattern: 'ELECTRIC', category: 'Utilities' },
   { pattern: 'COMCAST', category: 'Utilities' },
   { pattern: 'AMAZON', category: 'Shopping' },
+  { pattern: 'TRANSFER', category: 'Transfers' },
 ];
 
 async function main() {

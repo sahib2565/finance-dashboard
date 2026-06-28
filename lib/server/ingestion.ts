@@ -321,6 +321,7 @@ export async function importTransactions(
   rawRows: Record<string, string>[],
   mapping: ColumnMapping,
   fileName: string,
+  isPersonal = true,
 ): Promise<ImportResult> {
   const errors: ImportError[] = [];
   let added = 0;
@@ -362,6 +363,7 @@ export async function importTransactions(
           currency: norm.currency,
           type: norm.type,
           account: norm.account,
+          isPersonal,
           dedupeKey: norm.dedupeKey,
           sourceFile: fileName,
         })
@@ -376,6 +378,7 @@ export async function importTransactions(
             currency: norm.currency,
             type: norm.type,
             account: norm.account,
+            isPersonal,
             sourceFile: fileName,
             importedAt: new Date(),
           },

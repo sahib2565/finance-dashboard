@@ -39,10 +39,10 @@ export function AppSidebar({
       <SidebarHeader>
         <Link
           href="/"
-          className="flex items-center gap-2 rounded-lg px-2 py-1.5 outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+          className="flex items-center gap-3 rounded-lg px-3 py-1.5 outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
         >
-          <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary">
-            <LineChart className="size-4" />
+          <span className="flex size-[18px] shrink-0 items-center justify-center text-primary">
+            <LineChart className="size-[18px]" />
           </span>
           <span className="font-heading text-sm font-semibold text-sidebar-accent-foreground group-data-[collapsible=icon]:hidden">
             Finance
@@ -52,7 +52,7 @@ export function AppSidebar({
 
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel>Navigation</SidebarGroupLabel>
+          <SidebarGroupLabel className="px-3">Navigation</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               {NAV.map((item) => {

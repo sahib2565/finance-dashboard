@@ -76,6 +76,8 @@ export const transactions = pgTable(
     type: txnTypeEnum('type').notNull(),
     categoryId: uuid('category_id').references(() => categories.id, { onDelete: 'set null' }),
     categoryLocked: boolean('category_locked').notNull().default(false),
+    // false = a family member's transaction (excluded from the personal budget).
+    isPersonal: boolean('is_personal').notNull().default(true),
     account: text('account'),
     dedupeKey: text('dedupe_key').notNull(),
     sourceFile: text('source_file'),

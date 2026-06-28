@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Receipt } from "lucide-react"
+import { ArrowLeftRight, Receipt, Wallet } from "lucide-react"
 
 import { getOverview, getTopMerchants } from "@/app/actions/analytics"
 import { getSettings } from "@/app/actions/settings"
@@ -9,6 +9,7 @@ import { SectionCard } from "@/components/ui/section-card"
 import { StatCard } from "@/components/ui/stat-card"
 import { EmptyState } from "@/components/states"
 import { NetWorthChart, type NetWorthDatum } from "@/components/charts/NetWorthChart"
+import { BudgetRing } from "@/components/charts/BudgetRing"
 
 // Reads data → must be dynamic so the build never calls the DB.
 export const dynamic = "force-dynamic"
@@ -19,6 +20,8 @@ const ZERO_OVERVIEW: OverviewSummary = {
   cashMinor: 0,
   portfolioValueMinor: 0,
   monthSpendMinor: 0,
+  monthIncomeMinor: 0,
+  monthlyContributionMinor: 0,
   totalDebtMinor: 0,
   monthSpendDeltaPct: 0,
   netWorthSeries: [],
@@ -84,12 +87,22 @@ export default async function OverviewPage() {
     value: fromMinor(p.valueMinor),
   }))
 
+  // Monthly budget: affordable = personal income − contribution; remaining = affordable − spent.
+  const affordableMinor = overview.monthIncomeMinor - overview.monthlyContributionMinor
+  const remainingToSpendMinor = affordableMinor - overview.monthSpendMinor
+  const hasBudget = affordableMinor > 0
+  const budgetDescription =
+    overview.monthlyContributionMinor > 0
+      ? `${fmt(overview.monthIncomeMinor)} income − ${fmt(overview.monthlyContributionMinor)}/mo contribution.`
+      : `${fmt(overview.monthIncomeMinor)} income this month.`
+
   const isEmpty =
     !loadError &&
     overview.netWorthMinor === 0 &&
     overview.cashMinor === 0 &&
     overview.portfolioValueMinor === 0 &&
     overview.monthSpendMinor === 0 &&
+    overview.monthIncomeMinor === 0 &&
     overview.totalDebtMinor === 0 &&
     series.length === 0 &&
     merchants.length === 0
@@ -110,7 +123,7 @@ export default async function OverviewPage() {
         />
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
+          <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(12.5rem,1fr))]">
             <StatCard
               label="Net worth"
               value={fmt(overview.netWorthMinor)}
@@ -121,13 +134,30 @@ export default async function OverviewPage() {
             <StatCard label="Portfolio value" value={fmt(overview.portfolioValueMinor)} />
             <StatCard label="Total debt" value={fmt(overview.totalDebtMinor)} />
             <StatCard
-              label="This month's spend"
+              label="Monthly spend"
               value={fmt(overview.monthSpendMinor)}
               delta={spendDelta}
             />
           </div>
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+            <SectionCard title="Safe to spend this month" description={budgetDescription}>
+              {hasBudget ? (
+                <BudgetRing
+                  spentMinor={overview.monthSpendMinor}
+                  affordableMinor={affordableMinor}
+                  remainingMinor={remainingToSpendMinor}
+                  currency={currency}
+                />
+              ) : (
+                <EmptyState
+                  icon={Wallet}
+                  title="No budget yet"
+                  description="Set a monthly contribution in Settings and import this month's income to see what's safe to spend."
+                />
+              )}
+            </SectionCard>
+
             <SectionCard
               title="Net worth over time"
               description="Trailing snapshots of total assets minus liabilities."
@@ -135,44 +165,44 @@ export default async function OverviewPage() {
             >
               <NetWorthChart data={nwChartData} currency={currency} />
             </SectionCard>
-
-            <SectionCard
-              title="Recent activity"
-              description="Your most frequent merchants this period."
-              noBodyPadding
-            >
-              {merchants.length === 0 ? (
-                <div className="px-5 pb-5">
-                  <EmptyState
-                    icon={ArrowLeftRight}
-                    title="No activity yet"
-                    description="Imported transactions will appear here."
-                  />
-                </div>
-              ) : (
-                <ul className="divide-y divide-border">
-                  {merchants.map((m) => (
-                    <li
-                      key={m.description}
-                      className="flex items-center justify-between gap-4 px-5 py-3"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-foreground">
-                          {m.description}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {m.count} {m.count === 1 ? "transaction" : "transactions"}
-                        </p>
-                      </div>
-                      <span className="shrink-0 text-sm font-medium tabular text-foreground">
-                        {fmt(m.amountMinor)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </SectionCard>
           </div>
+
+          <SectionCard
+            title="Recent activity"
+            description="Your most frequent merchants this period."
+            noBodyPadding
+          >
+            {merchants.length === 0 ? (
+              <div className="px-5 pb-5">
+                <EmptyState
+                  icon={ArrowLeftRight}
+                  title="No activity yet"
+                  description="Imported transactions will appear here."
+                />
+              </div>
+            ) : (
+              <ul className="divide-y divide-border">
+                {merchants.map((m) => (
+                  <li
+                    key={m.description}
+                    className="flex items-center justify-between gap-4 px-5 py-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-foreground">
+                        {m.description}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {m.count} {m.count === 1 ? "transaction" : "transactions"}
+                      </p>
+                    </div>
+                    <span className="shrink-0 text-sm font-medium tabular text-foreground">
+                      {fmt(m.amountMinor)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </SectionCard>
         </>
       )}
     </div>

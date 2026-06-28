@@ -18,7 +18,7 @@ export default function DashboardLayout({
     <SidebarProvider>
       <AppSidebar />
       <SidebarInset>
-        <Topbar title="Finance" />
+        <Topbar />
         <div className="mx-auto w-full max-w-[1440px] flex-1 space-y-8 p-4 sm:p-6 lg:p-8">
           {children}
         </div>

@@ -152,8 +152,15 @@ export function TransactionsTable({
                 <TableCell className="text-muted-foreground tabular">
                   {dateLabel(row.txnDate)}
                 </TableCell>
-                <TableCell className="max-w-[22rem] truncate font-medium text-foreground">
-                  {row.description}
+                <TableCell className="max-w-[22rem] font-medium text-foreground">
+                  <span className="flex items-center gap-2">
+                    <span className="truncate">{row.description}</span>
+                    {!row.isPersonal && (
+                      <Badge variant="outline" className="shrink-0 text-[10px]">
+                        Family
+                      </Badge>
+                    )}
+                  </span>
                 </TableCell>
                 <TableCell className="text-muted-foreground">
                   {row.account ?? "—"}

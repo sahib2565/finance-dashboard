@@ -13,8 +13,9 @@ export async function importTransactions(
   rawRows: Record<string, string>[],
   mapping: ColumnMapping,
   fileName: string,
+  isPersonal = true,
 ): Promise<ImportResult> {
-  return importTransactionsImpl(rawRows, mapping, fileName);
+  return importTransactionsImpl(rawRows, mapping, fileName, isPersonal);
 }
 
 export async function importStocks(
