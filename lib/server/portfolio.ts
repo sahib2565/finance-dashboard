@@ -20,6 +20,7 @@ import type { AllocationSlice, HoldingView, PortfolioSummary } from '@/lib/types
 export interface ValuationInput {
   id: string;
   ticker: string;
+  exchange: string;
   name: string | null;
   quantity: number;
   costBasisMinor: number;
@@ -68,6 +69,7 @@ export function computePortfolio(
     holdingsView.push({
       id: h.id,
       ticker: h.ticker,
+      exchange: h.exchange,
       name: h.name,
       quantity: h.quantity,
       costBasisMinor: h.costBasisMinor,
@@ -124,6 +126,7 @@ export async function getPortfolio(): Promise<PortfolioSummary> {
       costBasisMinor: holdings.costBasisMinor,
       currency: holdings.currency,
       ticker: securities.ticker,
+      exchange: securities.exchange,
       name: securities.name,
     })
     .from(holdings)
@@ -145,6 +148,7 @@ export async function getPortfolio(): Promise<PortfolioSummary> {
     return {
       id: h.id,
       ticker: h.ticker,
+      exchange: h.exchange,
       name: h.name,
       quantity: Number(h.quantity),
       costBasisMinor: h.costBasisMinor,

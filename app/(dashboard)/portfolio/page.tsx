@@ -137,6 +137,11 @@ export default async function PortfolioPage() {
                       <TableCell>
                         <div className="flex items-center gap-2">
                           <span className="font-medium text-foreground">{h.ticker}</span>
+                          {h.exchange && (
+                            <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                              {h.exchange}
+                            </span>
+                          )}
                           {h.stale && (
                             <Badge variant="outline" className="text-[10px]">
                               stale

@@ -15,6 +15,13 @@
       "when": 1782404346730,
       "tag": "0001_rich_ser_duncan",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1782682082468,
+      "tag": "0002_abnormal_stardust",
+      "breakpoints": true
     }
   ]
 }

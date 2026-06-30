@@ -20,6 +20,7 @@ describe('portfolio: computePortfolio (known inputs → known outputs)', () => {
     {
       id: 'h1',
       ticker: 'AAPL',
+      exchange: 'US',
       name: 'Apple',
       quantity: 10,
       costBasisMinor: 150000, // $1,500.00
@@ -30,6 +31,7 @@ describe('portfolio: computePortfolio (known inputs → known outputs)', () => {
     {
       id: 'h2',
       ticker: 'VTI',
+      exchange: 'US',
       name: 'Vanguard Total',
       quantity: 5,
       costBasisMinor: 100000, // $1,000.00
@@ -80,6 +82,7 @@ describe('portfolio: missing price handled gracefully', () => {
       {
         id: 'h1',
         ticker: 'NOPRICE',
+        exchange: '',
         name: null,
         quantity: 10,
         costBasisMinor: 100000,

@@ -205,11 +205,12 @@ describe('ingestion: normalizeStockRow + holdings dedupe', () => {
     expect(n.account).toBe('Fidelity');
   });
 
-  it('per-position dedupe key = hash(ticker, account) and is idempotent', () => {
-    const k1 = holdingDedupeKey('AAPL', 'Fidelity');
-    const k2 = holdingDedupeKey('aapl', 'fidelity'); // case-insensitive
+  it('per-position dedupe key = hash(ticker, exchange, account) and is idempotent', () => {
+    const k1 = holdingDedupeKey('AAPL', 'US', 'Fidelity');
+    const k2 = holdingDedupeKey('aapl', 'us', 'fidelity'); // case-insensitive
     expect(k1).toBe(k2);
-    expect(k1).not.toBe(holdingDedupeKey('AAPL', 'Schwab'));
+    expect(k1).not.toBe(holdingDedupeKey('AAPL', 'US', 'Schwab'));
+    expect(k1).not.toBe(holdingDedupeKey('AAPL', 'XETR', 'Fidelity')); // different exchange
     expect(k1).toMatch(/^[0-9a-f]{64}$/);
   });
 

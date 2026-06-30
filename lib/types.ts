@@ -61,6 +61,7 @@ export interface MerchantSpend {
 export interface HoldingView {
   id: string;
   ticker: string;
+  exchange: string;
   name: string | null;
   quantity: number;
   costBasisMinor: number;

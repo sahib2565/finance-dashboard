@@ -17,7 +17,7 @@
  */
 import { createHash } from 'node:crypto';
 
-import { sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import Decimal from 'decimal.js';
 import { isValid, parse as parseDate } from 'date-fns';
 
@@ -33,6 +33,7 @@ import {
 import type { ColumnMapping, ImportError, ImportResult, TxnType } from '@/lib/types';
 
 import { applyRulesToTransactions } from './categorize';
+import { normalizeExchange } from '@/lib/market/exchanges';
 
 // ---------------------------------------------------------------------------
 // Pure helpers (DB-free, unit-testable)
@@ -240,6 +241,7 @@ export function normalizeTransactionRow(
 /** A normalized, ready-to-persist holding. */
 export interface NormalizedHolding {
   ticker: string;
+  exchange: string;
   quantity: string;
   costBasisMinor: number;
   currency: string;
@@ -250,10 +252,16 @@ export interface NormalizedHolding {
 
 /**
  * Holdings dedupe key — per-position (DATA_MODEL §6):
- *   sha256(ticker, account)
+ *   sha256(ticker, exchange, account)
  */
-export function holdingDedupeKey(ticker: string, account: string | null): string {
-  return sha256([ticker.toUpperCase(), (account ?? '').trim().toUpperCase()].join('|'));
+export function holdingDedupeKey(
+  ticker: string,
+  exchange: string,
+  account: string | null,
+): string {
+  return sha256(
+    [ticker.toUpperCase(), exchange.toUpperCase(), (account ?? '').trim().toUpperCase()].join('|'),
+  );
 }
 
 /** Normalize one mapped+validated stock row. Pure. */
@@ -289,16 +297,18 @@ export function normalizeStockRow(
   const purchaseDate = row.purchase_date ? normalizeDate(String(row.purchase_date)) : null;
   const account = row.account ? row.account.trim() : null;
   const currency = (row.currency ?? defaultCurrency).toUpperCase();
+  const exchange = normalizeExchange(row.exchange);
 
   return {
     ticker,
+    exchange,
     quantity,
     // Cost basis is a magnitude; ignore an accidental sign.
     costBasisMinor: Math.abs(costBasisMinor),
     currency,
     purchaseDate,
     account,
-    dedupeKey: holdingDedupeKey(ticker, account),
+    dedupeKey: holdingDedupeKey(ticker, exchange, account),
   };
 }
 
@@ -425,8 +435,8 @@ export async function importStocks(
   let skipped = 0;
 
   const seenKeys = new Set<string>();
-  // Cache security ids by ticker within this import.
-  const securityIdByTicker = new Map<string, string>();
+  // Cache security ids by ticker+exchange within this import.
+  const securityIdByKey = new Map<string, string>();
 
   for (let i = 0; i < rawRows.length; i++) {
     const rowNum = i + 2;
@@ -447,11 +457,12 @@ export async function importStocks(
       }
       seenKeys.add(norm.dedupeKey);
 
-      // Resolve (or create) the security id for this ticker.
-      let securityId = securityIdByTicker.get(norm.ticker);
+      // Resolve (or create) the security id for this ticker+exchange.
+      const secKey = `${norm.ticker}|${norm.exchange}`;
+      let securityId = securityIdByKey.get(secKey);
       if (!securityId) {
-        securityId = await ensureSecurity(norm.ticker, norm.currency);
-        securityIdByTicker.set(norm.ticker, securityId);
+        securityId = await ensureSecurity(norm.ticker, norm.exchange, norm.currency);
+        securityIdByKey.set(secKey, securityId);
       }
 
       const result = await db
@@ -492,17 +503,21 @@ export async function importStocks(
   return { added, updated, skipped, errors };
 }
 
-/** Insert a security if its ticker is new (do nothing on conflict), then return its id. */
-async function ensureSecurity(ticker: string, currency: string): Promise<string> {
+/** Insert a security if (ticker, exchange) is new (do nothing on conflict), then return its id. */
+async function ensureSecurity(
+  ticker: string,
+  exchange: string,
+  currency: string,
+): Promise<string> {
   await db
     .insert(securities)
-    .values({ ticker, currency })
-    .onConflictDoNothing({ target: securities.ticker });
+    .values({ ticker, exchange, currency })
+    .onConflictDoNothing({ target: [securities.ticker, securities.exchange] });
 
   const found = await db
     .select({ id: securities.id })
     .from(securities)
-    .where(sql`${securities.ticker} = ${ticker}`)
+    .where(and(eq(securities.ticker, ticker), eq(securities.exchange, exchange)))
     .limit(1);
   return found[0]!.id;
 }

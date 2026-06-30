@@ -14,6 +14,10 @@
 > `monthly_payment_minor`, `taeg`, `months_total`, `start_date` (completion auto-advances by elapsed
 > months) — replacing the earlier balance/APR/amortization columns. Transactions gained an
 > `is_personal` flag (set per-upload; family-tagged rows are excluded from the personal budget).
+> `securities` gained an **`exchange`** field (e.g. `XETR`, `MILANO BORSA`); identity is now
+> (ticker, exchange) and the market client resolves the provider symbol from it (Yahoo suffixes:
+> XETRA→`.DE`, Borsa Italiana/Milano→`.MI`, LSE→`.L`, US→none, …). The stocks CSV gains an
+> optional `exchange` column.
 
 ---
 

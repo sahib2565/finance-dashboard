@@ -96,11 +96,14 @@ export const securities = pgTable(
     id: uuid('id').defaultRandom().primaryKey(),
     ticker: text('ticker').notNull(),
     name: text('name'),
+    // Exchange label from the CSV (e.g. 'XETR', 'MILANO BORSA'); '' = US/unspecified.
+    // A ticker can list on multiple exchanges, so identity is (ticker, exchange).
+    exchange: text('exchange').notNull().default(''),
     assetType: assetTypeEnum('asset_type').notNull().default('equity'),
     currency: char('currency', { length: 3 }).notNull().default('USD'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [uniqueIndex('securities_ticker_uq').on(t.ticker)],
+  (t) => [uniqueIndex('securities_ticker_exchange_uq').on(t.ticker, t.exchange)],
 );
 
 export const holdings = pgTable(

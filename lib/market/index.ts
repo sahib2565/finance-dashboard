@@ -12,6 +12,7 @@ import { priceSnapshots, securities } from '@/lib/db/schema';
 import { FinnhubProvider } from './finnhub';
 import { TwelveDataProvider } from './twelvedata';
 import { YahooProvider } from './yahoo';
+import { resolveSymbol } from './exchanges';
 import type { MarketDataProvider, Quote } from './types';
 
 export type { MarketDataProvider, Quote } from './types';
@@ -48,21 +49,27 @@ export async function getQuotes(tickers: string[]): Promise<Quote[]> {
  */
 export async function refreshPrices(): Promise<{ updated: number; asOf: string | null }> {
   const secs = await db
-    .select({ id: securities.id, ticker: securities.ticker })
+    .select({ id: securities.id, ticker: securities.ticker, exchange: securities.exchange })
     .from(securities);
   if (secs.length === 0) return { updated: 0, asOf: null };
 
-  const idByTicker = new Map(secs.map((s) => [s.ticker.toUpperCase(), s.id]));
-  const tickers = secs.map((s) => s.ticker);
+  // Map each security to its provider symbol (ticker + exchange suffix), e.g. SAP.DE / ENI.MI.
+  const idBySymbol = new Map<string, string>();
+  const symbols: string[] = [];
+  for (const s of secs) {
+    const symbol = resolveSymbol(s.ticker, s.exchange).toUpperCase();
+    idBySymbol.set(symbol, s.id);
+    symbols.push(symbol);
+  }
 
   const provider = getProvider();
-  const quotes = await provider.getQuotes(tickers);
+  const quotes = await provider.getQuotes(symbols);
   if (quotes.length === 0) return { updated: 0, asOf: null };
 
   const now = new Date();
   const rows = quotes
     .map((q) => {
-      const securityId = idByTicker.get(q.ticker.toUpperCase());
+      const securityId = idBySymbol.get(q.ticker.toUpperCase());
       if (!securityId) return null;
       return {
         securityId,

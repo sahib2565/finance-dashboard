@@ -19,6 +19,8 @@ export const stockCsvRowSchema = z
   .object({
     ticker: z.string().min(1),
     quantity: z.union([z.string(), z.number()]),
+    // Exchange the ticker trades on (e.g. XETR, MILANO BORSA) — drives the price-lookup symbol.
+    exchange: z.string().optional(),
     // Preferred: average price per share ("medium price"). Total cost basis = quantity × unit_cost.
     unit_cost: z.union([z.string(), z.number()]).optional(),
     // Alternative: a precomputed total cost basis for the whole position.
@@ -54,6 +56,7 @@ export const TRANSACTION_FIELDS: CanonicalField[] = [
 export const STOCK_FIELDS: CanonicalField[] = [
   { key: 'ticker', label: 'Ticker', required: true, aliases: ['ticker', 'symbol', 'stock'] },
   { key: 'quantity', label: 'Quantity', required: true, aliases: ['quantity', 'qty', 'shares', 'units', 'no. of shares'] },
+  { key: 'exchange', label: 'Exchange', required: false, aliases: ['exchange', 'market', 'venue', 'mic', 'borsa'] },
   {
     key: 'unit_cost',
     label: 'Avg price / share (medium price)',
