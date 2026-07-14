@@ -63,6 +63,7 @@ export interface HoldingView {
   ticker: string;
   exchange: string;
   name: string | null;
+  account: string | null;
   quantity: number;
   costBasisMinor: number;
   priceMinor: number | null;
@@ -72,6 +73,16 @@ export interface HoldingView {
   currency: string;
   priceAsOf: string | null; // ISO timestamp
   stale: boolean;
+}
+export interface HoldingInput {
+  id?: string;
+  ticker: string;
+  exchange?: string;
+  quantity: number;
+  /** Average price per share ("medium price"), in minor units. Cost basis = qty × this. */
+  unitCostMinor: number;
+  account?: string | null;
+  currency?: string;
 }
 export interface AllocationSlice {
   label: string;
@@ -191,6 +202,17 @@ export interface PaginatedTransactions {
   total: number;
   page: number;
   pageSize: number;
+}
+export interface TransactionInput {
+  id?: string;
+  txnDate: string; // ISO yyyy-mm-dd
+  description: string;
+  amountMinor: number; // positive magnitude; direction carried by `type`
+  type: TxnType;
+  categoryId?: string | null;
+  account?: string | null;
+  isPersonal: boolean;
+  currency?: string;
 }
 
 // ---- Categories & rules ----

@@ -2,12 +2,13 @@
 
 import * as React from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { ChevronLeft, ChevronRight, Search } from "lucide-react"
+import { ChevronLeft, ChevronRight, Pencil, Search, User, Users } from "lucide-react"
 import { toast } from "sonner"
 
-import { setTransactionCategory } from "@/app/actions/transactions"
+import { setTransactionCategory, setTransactionPersonal } from "@/app/actions/transactions"
 import type { CategoryView, TransactionView } from "@/lib/types"
-import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -25,6 +26,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { TransactionDialog } from "./TransactionDialog"
 
 const UNCATEGORIZED = "__none__"
 
@@ -67,10 +69,18 @@ export function TransactionsTable({
   const fmt = useMoney(currency)
   const [isPending, startTransition] = React.useTransition()
   const [search, setSearch] = React.useState(initialSearch)
-  // Track in-flight categoryId per row so the Select reflects optimistic state.
+  // Track in-flight edits per row so the controls reflect optimistic state.
   const [pendingCat, setPendingCat] = React.useState<Record<string, string | null>>({})
+  const [pendingPersonal, setPendingPersonal] = React.useState<Record<string, boolean>>({})
 
   const totalPages = Math.max(1, Math.ceil(total / pageSize))
+
+  // Base UI SelectValue renders labels from this map (fixes the raw "__none__" display).
+  const categoryItems = React.useMemo(() => {
+    const items: Record<string, string> = { [UNCATEGORIZED]: "Uncategorized" }
+    for (const c of categories) items[c.id] = c.name
+    return items
+  }, [categories])
 
   function pushParams(next: Record<string, string | null>) {
     const params = new URLSearchParams(searchParams.toString())
@@ -111,28 +121,54 @@ export function TransactionsTable({
     })
   }
 
+  function onTogglePersonal(row: TransactionView) {
+    const next = !currentPersonal(row)
+    setPendingPersonal((m) => ({ ...m, [row.id]: next }))
+    startTransition(async () => {
+      try {
+        await setTransactionPersonal(row.id, next)
+        toast.success(next ? "Counted as personal" : "Counted as family")
+        router.refresh()
+      } catch {
+        toast.error("Couldn't update the transaction.")
+        setPendingPersonal((m) => {
+          const nextMap = { ...m }
+          delete nextMap[row.id]
+          return nextMap
+        })
+      }
+    })
+  }
+
   function currentCatValue(row: TransactionView): string {
     const pending = pendingCat[row.id]
     if (pending !== undefined) return pending ?? UNCATEGORIZED
     return row.categoryId ?? UNCATEGORIZED
   }
 
+  function currentPersonal(row: TransactionView): boolean {
+    return pendingPersonal[row.id] ?? row.isPersonal
+  }
+
   return (
     <div className="space-y-4">
-      <form onSubmit={onSearchSubmit} className="flex items-center gap-2">
-        <div className="relative w-full max-w-sm">
-          <Search className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search description…"
-            className="pl-8"
-          />
-        </div>
-        <Button type="submit" variant="outline" size="sm" disabled={isPending}>
-          Search
-        </Button>
-      </form>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <form onSubmit={onSearchSubmit} className="flex items-center gap-2">
+          <div className="relative w-full max-w-sm">
+            <Search className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search description…"
+              className="pl-8"
+            />
+          </div>
+          <Button type="submit" variant="outline" size="sm" disabled={isPending}>
+            Search
+          </Button>
+        </form>
+        <TransactionDialog categories={categories} currency={currency} />
+      </div>
 
       <Table>
         <TableHeader>
@@ -140,27 +176,25 @@ export function TransactionsTable({
             <TableHead>Date</TableHead>
             <TableHead>Description</TableHead>
             <TableHead>Account</TableHead>
-            <TableHead className="w-52">Category</TableHead>
+            <TableHead className="w-48">Category</TableHead>
+            <TableHead>Owner</TableHead>
             <TableHead className="text-right">Amount</TableHead>
+            <TableHead className="w-10">
+              <span className="sr-only">Edit</span>
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {rows.map((row) => {
             const isCredit = row.type === "credit"
+            const personal = currentPersonal(row)
             return (
               <TableRow key={row.id}>
                 <TableCell className="text-muted-foreground tabular">
                   {dateLabel(row.txnDate)}
                 </TableCell>
-                <TableCell className="max-w-[22rem] font-medium text-foreground">
-                  <span className="flex items-center gap-2">
-                    <span className="truncate">{row.description}</span>
-                    {!row.isPersonal && (
-                      <Badge variant="outline" className="shrink-0 text-[10px]">
-                        Family
-                      </Badge>
-                    )}
-                  </span>
+                <TableCell className="max-w-[20rem] truncate font-medium text-foreground">
+                  {row.description}
                 </TableCell>
                 <TableCell className="text-muted-foreground">
                   {row.account ?? "—"}
@@ -172,11 +206,12 @@ export function TransactionsTable({
                     </Badge>
                   ) : (
                     <Select
+                      items={categoryItems}
                       value={currentCatValue(row)}
                       onValueChange={(v) => onRecategorize(row, String(v))}
                     >
                       <SelectTrigger size="sm" className="w-full">
-                        <SelectValue placeholder="Uncategorized" />
+                        <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value={UNCATEGORIZED}>Uncategorized</SelectItem>
@@ -189,6 +224,26 @@ export function TransactionsTable({
                     </Select>
                   )}
                 </TableCell>
+                <TableCell>
+                  {/* Per-row personal/family flag — click to flip. */}
+                  <button
+                    type="button"
+                    onClick={() => onTogglePersonal(row)}
+                    disabled={isPending}
+                    aria-pressed={personal}
+                    aria-label={`Count as ${personal ? "family" : "personal"}`}
+                    title={personal ? "Counts in your budget — click for family" : "Excluded from your budget — click for personal"}
+                    className={cn(
+                      "inline-flex h-6 items-center gap-1 rounded-md border px-1.5 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+                      personal
+                        ? "border-transparent bg-primary/12 text-primary hover:bg-primary/20"
+                        : "border-border bg-muted text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    {personal ? <User className="size-3" /> : <Users className="size-3" />}
+                    {personal ? "Personal" : "Family"}
+                  </button>
+                </TableCell>
                 <TableCell
                   className={
                     "text-right tabular font-medium " +
@@ -197,6 +252,21 @@ export function TransactionsTable({
                 >
                   {isCredit ? "+" : "−"}
                   {fmt(Math.abs(row.amountMinor))}
+                </TableCell>
+                <TableCell>
+                  <TransactionDialog
+                    transaction={row}
+                    categories={categories}
+                    currency={currency}
+                    trigger={
+                      <button
+                        className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
+                        aria-label={`Edit ${row.description}`}
+                      >
+                        <Pencil />
+                      </button>
+                    }
+                  />
                 </TableCell>
               </TableRow>
             )

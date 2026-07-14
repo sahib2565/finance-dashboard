@@ -6,13 +6,17 @@
  */
 import { createRule as createRuleImpl, setTransactionCategory as setTransactionCategoryImpl } from '@/lib/server/categorize';
 import {
+  deleteTransaction as deleteTransactionImpl,
   listCategories as listCategoriesImpl,
   listTransactions as listTransactionsImpl,
+  setTransactionPersonal as setTransactionPersonalImpl,
+  upsertTransaction as upsertTransactionImpl,
 } from '@/lib/server/transactions';
 import type {
   CategoryView,
   PaginatedTransactions,
   RuleInput,
+  TransactionInput,
   TransactionQuery,
 } from '@/lib/types';
 
@@ -33,4 +37,16 @@ export async function listCategories(): Promise<CategoryView[]> {
 
 export async function createRule(input: RuleInput): Promise<{ id: string; recategorized: number }> {
   return createRuleImpl(input);
+}
+
+export async function upsertTransaction(input: TransactionInput): Promise<{ id: string }> {
+  return upsertTransactionImpl(input);
+}
+
+export async function deleteTransaction(id: string): Promise<void> {
+  return deleteTransactionImpl(id);
+}
+
+export async function setTransactionPersonal(id: string, isPersonal: boolean): Promise<void> {
+  return setTransactionPersonalImpl(id, isPersonal);
 }

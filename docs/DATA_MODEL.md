@@ -17,7 +17,10 @@
 > `securities` gained an **`exchange`** field (e.g. `XETR`, `MILANO BORSA`); identity is now
 > (ticker, exchange) and the market client resolves the provider symbol from it (Yahoo suffixes:
 > XETRA→`.DE`, Borsa Italiana/Milano→`.MI`, LSE→`.L`, US→none, …). The stocks CSV gains an
-> optional `exchange` column.
+> optional `exchange` column. Transactions and holdings also support **manual add/edit/delete**
+> (dialogs on their pages): manual transactions get a random `manual:` dedupe key (never merged
+> with CSV rows), manual holdings reuse the (ticker, exchange, account) identity (merged with
+> imports), and `is_personal` is editable per row via a Personal/Family toggle.
 
 ---
 

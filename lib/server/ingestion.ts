@@ -504,7 +504,7 @@ export async function importStocks(
 }
 
 /** Insert a security if (ticker, exchange) is new (do nothing on conflict), then return its id. */
-async function ensureSecurity(
+export async function ensureSecurity(
   ticker: string,
   exchange: string,
   currency: string,

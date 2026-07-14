@@ -1,4 +1,4 @@
-import { Wallet } from "lucide-react"
+import { Pencil, Wallet } from "lucide-react"
 
 import { getPortfolio } from "@/app/actions/portfolio"
 import { getSettings } from "@/app/actions/settings"
@@ -9,6 +9,7 @@ import { SectionCard } from "@/components/ui/section-card"
 import { StatCard } from "@/components/ui/stat-card"
 import { DeltaBadge } from "@/components/ui/delta-badge"
 import { Badge } from "@/components/ui/badge"
+import { buttonVariants } from "@/components/ui/button"
 import {
   Table,
   TableBody,
@@ -19,6 +20,7 @@ import {
 } from "@/components/ui/table"
 import { EmptyState } from "@/components/states"
 import { AllocationDonut, type AllocationDonutDatum } from "@/components/charts/AllocationDonut"
+import { HoldingDialog } from "./HoldingDialog"
 import { RefreshPricesButton } from "./RefreshPricesButton"
 
 export const dynamic = "force-dynamic"
@@ -87,14 +89,20 @@ export default async function PortfolioPage() {
         eyebrow="Investments"
         title="Portfolio"
         description="Your holdings, valuations, and allocation."
-        actions={<RefreshPricesButton />}
+        actions={
+          <div className="flex items-center gap-2">
+            <HoldingDialog currency={currency} />
+            <RefreshPricesButton />
+          </div>
+        }
       />
 
       {holdings.length === 0 ? (
         <EmptyState
           icon={Wallet}
           title="No holdings yet"
-          description="Import your stock positions (ticker, quantity, medium price) from the Import page to track your portfolio."
+          description="Import your stock positions (ticker, quantity, medium price, exchange) from the Import page, or add one manually."
+          action={<HoldingDialog currency={currency} />}
         />
       ) : (
         <>
@@ -129,6 +137,9 @@ export default async function PortfolioPage() {
                     <TableHead className="text-right">Price</TableHead>
                     <TableHead className="text-right">Market value</TableHead>
                     <TableHead className="text-right">Gain / loss</TableHead>
+                    <TableHead className="w-10">
+                      <span className="sr-only">Edit</span>
+                    </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -169,6 +180,20 @@ export default async function PortfolioPage() {
                             srLabel={`${h.ticker} return`}
                           />
                         </div>
+                      </TableCell>
+                      <TableCell>
+                        <HoldingDialog
+                          holding={h}
+                          currency={currency}
+                          trigger={
+                            <button
+                              className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
+                              aria-label={`Edit ${h.ticker}`}
+                            >
+                              <Pencil />
+                            </button>
+                          }
+                        />
                       </TableCell>
                     </TableRow>
                   ))}

@@ -22,6 +22,7 @@ describe('portfolio: computePortfolio (known inputs → known outputs)', () => {
       ticker: 'AAPL',
       exchange: 'US',
       name: 'Apple',
+      account: 'Fidelity',
       quantity: 10,
       costBasisMinor: 150000, // $1,500.00
       currency: 'USD',
@@ -33,6 +34,7 @@ describe('portfolio: computePortfolio (known inputs → known outputs)', () => {
       ticker: 'VTI',
       exchange: 'US',
       name: 'Vanguard Total',
+      account: null,
       quantity: 5,
       costBasisMinor: 100000, // $1,000.00
       currency: 'USD',
@@ -84,6 +86,7 @@ describe('portfolio: missing price handled gracefully', () => {
         ticker: 'NOPRICE',
         exchange: '',
         name: null,
+        account: null,
         quantity: 10,
         costBasisMinor: 100000,
         currency: 'USD',

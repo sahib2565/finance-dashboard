@@ -6,6 +6,7 @@ import type { CategoryView, PaginatedTransactions } from "@/lib/types"
 import { PageHeader } from "@/components/shell"
 import { SectionCard } from "@/components/ui/section-card"
 import { EmptyState } from "@/components/states"
+import { TransactionDialog } from "./TransactionDialog"
 import { TransactionsTable } from "./TransactionsTable"
 
 export const dynamic = "force-dynamic"
@@ -62,14 +63,15 @@ export default async function TransactionsPage({
       <PageHeader
         eyebrow="Activity"
         title="Transactions"
-        description="Browse, search, and recategorize your transactions."
+        description="Browse, search, add, edit, and recategorize your transactions."
       />
 
       {isEmpty ? (
         <EmptyState
           icon={ArrowLeftRight}
           title="No transactions yet"
-          description="Import a CSV of your transactions to see them here."
+          description="Import a CSV of your transactions, or add one manually."
+          action={<TransactionDialog categories={categories} currency={currency} />}
         />
       ) : (
         <SectionCard noBodyPadding contentClassName="p-4 sm:p-5">

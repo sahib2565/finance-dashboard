@@ -22,6 +22,7 @@ export interface ValuationInput {
   ticker: string;
   exchange: string;
   name: string | null;
+  account: string | null;
   quantity: number;
   costBasisMinor: number;
   currency: string;
@@ -71,6 +72,7 @@ export function computePortfolio(
       ticker: h.ticker,
       exchange: h.exchange,
       name: h.name,
+      account: h.account,
       quantity: h.quantity,
       costBasisMinor: h.costBasisMinor,
       priceMinor: h.priceMinor,
@@ -125,6 +127,7 @@ export async function getPortfolio(): Promise<PortfolioSummary> {
       quantity: holdings.quantity,
       costBasisMinor: holdings.costBasisMinor,
       currency: holdings.currency,
+      account: holdings.account,
       ticker: securities.ticker,
       exchange: securities.exchange,
       name: securities.name,
@@ -150,6 +153,7 @@ export async function getPortfolio(): Promise<PortfolioSummary> {
       ticker: h.ticker,
       exchange: h.exchange,
       name: h.name,
+      account: h.account,
       quantity: Number(h.quantity),
       costBasisMinor: h.costBasisMinor,
       currency: h.currency,

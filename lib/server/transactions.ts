@@ -1,7 +1,10 @@
 /**
- * Transaction listing + category listing (TASK_BOARD T3.3 / T5.6 read paths).
- * Filtering, search, and pagination over transactions; flat category list for the UI.
+ * Transaction listing + category listing (TASK_BOARD T3.3 / T5.6 read paths),
+ * plus manual mutations: add/edit/delete a transaction and the per-row
+ * personal/family flag.
  */
+import { randomUUID } from 'node:crypto';
+
 import { and, asc, count, desc, eq, gte, ilike, lte, or, type SQL } from 'drizzle-orm';
 
 import { db } from '@/lib/db';
@@ -9,9 +12,13 @@ import { categories, transactions } from '@/lib/db/schema';
 import type {
   CategoryView,
   PaginatedTransactions,
+  TransactionInput,
   TransactionQuery,
   TransactionView,
 } from '@/lib/types';
+
+import { applyRulesToTransactions } from './categorize';
+import { normalizeDate } from './ingestion';
 
 const DEFAULT_PAGE_SIZE = 50;
 const MAX_PAGE_SIZE = 200;
@@ -109,4 +116,87 @@ export async function listCategories(): Promise<CategoryView[]> {
     isIncome: r.isIncome,
     parentId: r.parentId,
   }));
+}
+
+// ---------------------------------------------------------------------------
+// Manual mutations (add / edit / delete / personal flag)
+// ---------------------------------------------------------------------------
+
+/**
+ * Create or update a transaction from the manual dialog.
+ *
+ * - Manual inserts get a random `manual:` dedupe key (two identical manual entries are
+ *   both kept — unlike CSV rows, a human typing the same thing twice means two rows).
+ * - Choosing a category manually LOCKS it (survives rules + re-imports); clearing it
+ *   unlocks and lets the rules engine have another go.
+ */
+export async function upsertTransaction(input: TransactionInput): Promise<{ id: string }> {
+  const description = input.description.replace(/\s+/g, ' ').trim();
+  if (!description) throw new Error('Description is required');
+
+  const txnDate = normalizeDate(input.txnDate);
+  if (!txnDate) throw new Error(`Invalid date: "${input.txnDate}"`);
+
+  const amountMinor = Math.abs(Math.round(input.amountMinor));
+  if (!Number.isFinite(amountMinor) || amountMinor <= 0) {
+    throw new Error('Amount must be greater than zero');
+  }
+
+  const categoryId = input.categoryId ?? null;
+  const values = {
+    txnDate,
+    description,
+    rawDescription: description,
+    amountMinor,
+    currency: (input.currency ?? 'EUR').toUpperCase(),
+    type: input.type,
+    categoryId,
+    categoryLocked: categoryId != null,
+    isPersonal: input.isPersonal,
+    account: input.account?.trim() || null,
+  };
+
+  if (input.id) {
+    const updated = await db
+      .update(transactions)
+      .set(values)
+      .where(eq(transactions.id, input.id))
+      .returning({ id: transactions.id });
+    if (updated[0]) {
+      if (categoryId == null) await bestEffortCategorize([updated[0].id]);
+      return { id: updated[0].id };
+    }
+    // Fall through to insert if the id no longer exists.
+  }
+
+  const inserted = await db
+    .insert(transactions)
+    .values({
+      ...values,
+      dedupeKey: `manual:${randomUUID()}`,
+      sourceFile: 'manual',
+    })
+    .returning({ id: transactions.id });
+  const id = inserted[0]!.id;
+
+  if (categoryId == null) await bestEffortCategorize([id]);
+  return { id };
+}
+
+export async function deleteTransaction(id: string): Promise<void> {
+  await db.delete(transactions).where(eq(transactions.id, id));
+}
+
+/** Flip a single transaction between personal and family. */
+export async function setTransactionPersonal(id: string, isPersonal: boolean): Promise<void> {
+  await db.update(transactions).set({ isPersonal }).where(eq(transactions.id, id));
+}
+
+/** Run the rules engine on the given rows; never fail the caller because of it. */
+async function bestEffortCategorize(ids: string[]): Promise<void> {
+  try {
+    await applyRulesToTransactions(ids);
+  } catch {
+    /* categorization is best-effort */
+  }
 }
