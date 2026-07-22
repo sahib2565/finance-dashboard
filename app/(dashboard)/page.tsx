@@ -159,7 +159,7 @@ export default async function OverviewPage() {
             </SectionCard>
 
             <SectionCard
-              title="Net worth over time"
+              title="Investments over time"
               description="Trailing snapshots of total assets minus liabilities."
               className="lg:col-span-2"
             >

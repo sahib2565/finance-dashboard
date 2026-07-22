@@ -29,6 +29,14 @@ cp .env.example .env        # edit if you want a market-data API key, etc.
 docker compose up --build
 ```
 
+## Refresh (Docker)
+
+```bash
+docker-compose down
+docker-compose build
+docker-compose up -d
+```
+
 This brings up Postgres, runs migrations + seed once, then starts the app and the price worker.
 Open <http://localhost:3000>, go to **Import**, and upload your CSVs (samples in [`samples/`](samples)).
 
@@ -67,9 +75,9 @@ share; cost basis is computed as `quantity × medium price`). Optional: `purchas
 `currency`. A precomputed total `cost basis` column is accepted as an alternative to medium price.
 
 ```csv
-ticker,quantity,medium price
-AAPL,12,150.00
-NVDA,10,90.00
+ticker,quantity,medium price,market
+AAPL,12,150.00,US
+NVDA,10,90.00,EXTR
 ```
 
 ## Scripts
