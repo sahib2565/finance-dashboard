@@ -25,12 +25,13 @@ const ZERO_OVERVIEW: OverviewSummary = {
   totalDebtMinor: 0,
   monthSpendDeltaPct: 0,
   netWorthSeries: [],
+  monthlyCashflow: [],
 }
 
-function monthDayLabel(iso: string): string {
+function monthLabel(iso: string): string {
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return iso
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" })
+  return d.toLocaleDateString("en-US", { month: "short" })
 }
 
 export default async function OverviewPage() {
@@ -82,8 +83,9 @@ export default async function OverviewPage() {
     srLabel: "vs last month",
   }
 
-  const nwChartData: NetWorthDatum[] = series.map((p) => ({
-    label: monthDayLabel(p.date),
+  // Chart shows per-month income − spending (cash flow), not a cumulative total.
+  const nwChartData: NetWorthDatum[] = (overview.monthlyCashflow ?? []).map((p) => ({
+    label: monthLabel(p.date),
     value: fromMinor(p.valueMinor),
   }))
 
@@ -160,7 +162,7 @@ export default async function OverviewPage() {
 
             <SectionCard
               title="Investments over time"
-              description="Trailing snapshots of total assets minus liabilities."
+              description="Income minus spending, each month."
               className="lg:col-span-2"
             >
               <NetWorthChart data={nwChartData} currency={currency} />

@@ -4,6 +4,7 @@ import {
   getSpendByCategory,
   getSpendTrend,
   getTopMerchants,
+  getTransactionMonths,
 } from "@/app/actions/analytics"
 import { getSettings } from "@/app/actions/settings"
 import type { CategorySpend, MerchantSpend, SpendTrendPoint } from "@/lib/types"
@@ -14,6 +15,7 @@ import { EmptyState } from "@/components/states"
 import { CategoryDonut, type CategoryDonutDatum } from "@/components/charts/CategoryDonut"
 import { SpendTrendChart, type SpendTrendDatum } from "@/components/charts/SpendTrendChart"
 import { chartColor } from "@/components/charts/chart-tokens"
+import { MonthPicker } from "./MonthPicker"
 
 export const dynamic = "force-dynamic"
 
@@ -26,12 +28,27 @@ function periodLabel(period: string): string {
   return d.toLocaleDateString("en-US", { month: "short", year: "numeric" })
 }
 
-export default async function SpendingPage() {
-  let categories: CategorySpend[] = []
-  let trend: SpendTrendPoint[] = []
-  let merchants: MerchantSpend[] = []
-  let currency = "EUR"
+function monthTitle(month: string): string {
+  const [y, m] = month.split("-")
+  const d = new Date(Number(y), Number(m) - 1, 1)
+  if (Number.isNaN(d.getTime())) return month
+  return d.toLocaleDateString("en-US", { month: "long", year: "numeric" })
+}
 
+function monthRange(month: string): { from: string; to: string } {
+  const [y, m] = month.split("-").map(Number)
+  const last = new Date(y, m, 0).getDate() // last day of the month
+  return { from: `${month}-01`, to: `${month}-${String(last).padStart(2, "0")}` }
+}
+
+export default async function SpendingPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ month?: string }>
+}) {
+  const sp = await searchParams
+
+  let currency = "EUR"
   try {
     const settings = await getSettings()
     currency = settings.baseCurrency || "EUR"
@@ -39,8 +56,25 @@ export default async function SpendingPage() {
     /* default EUR */
   }
 
+  let months: string[] = []
   try {
-    categories = await getSpendByCategory()
+    months = await getTransactionMonths()
+  } catch {
+    months = []
+  }
+
+  // Selected month: valid query param, else newest available, else the current month.
+  const nowMonth = new Date().toISOString().slice(0, 7)
+  const month = sp.month && months.includes(sp.month) ? sp.month : (months[0] ?? nowMonth)
+  const range = monthRange(month)
+  const label = monthTitle(month)
+
+  let categories: CategorySpend[] = []
+  let trend: SpendTrendPoint[] = []
+  let merchants: MerchantSpend[] = []
+
+  try {
+    categories = await getSpendByCategory(range)
   } catch {
     categories = []
   }
@@ -50,7 +84,7 @@ export default async function SpendingPage() {
     trend = []
   }
   try {
-    merchants = await getTopMerchants(undefined, 10)
+    merchants = await getTopMerchants(range, 10)
   } catch {
     merchants = []
   }
@@ -72,17 +106,16 @@ export default async function SpendingPage() {
     income: fromMinor(t.incomeMinor),
   }))
 
-  const hasAny = categories.length > 0 || trend.length > 0 || merchants.length > 0
-
   return (
     <div className="space-y-8">
       <PageHeader
         eyebrow="Analytics"
         title="Spending"
         description="Where your money goes — by category, over time, and by merchant."
+        actions={months.length > 0 ? <MonthPicker months={months} value={month} /> : undefined}
       />
 
-      {!hasAny ? (
+      {months.length === 0 ? (
         <EmptyState
           icon={PieChartIcon}
           title="No spending to analyze"
@@ -93,25 +126,31 @@ export default async function SpendingPage() {
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
             <SectionCard
               title="By category"
-              description="Share of total spend in the current range."
+              description={`Share of spend in ${label}.`}
               className="lg:col-span-2"
             >
-              <CategoryDonut
-                data={donutData}
-                centerLabel={totalMinor > 0 ? fmt(totalMinor) : undefined}
-                centerSub={totalMinor > 0 ? "total spend" : undefined}
-              />
+              {categories.length === 0 ? (
+                <div className="py-6">
+                  <EmptyState title="No spend this month" />
+                </div>
+              ) : (
+                <CategoryDonut
+                  data={donutData}
+                  centerLabel={totalMinor > 0 ? fmt(totalMinor) : undefined}
+                  centerSub={totalMinor > 0 ? "total spend" : undefined}
+                />
+              )}
             </SectionCard>
 
             <SectionCard
               title="Category breakdown"
-              description="Ranked by amount."
+              description={`Ranked by amount in ${label}.`}
               className="lg:col-span-3"
               noBodyPadding
             >
               {categories.length === 0 ? (
                 <div className="px-5 pb-5">
-                  <EmptyState title="No categorized spend" />
+                  <EmptyState title="No categorized spend this month" />
                 </div>
               ) : (
                 <ul className="divide-y divide-border">
@@ -150,20 +189,17 @@ export default async function SpendingPage() {
 
           <SectionCard
             title="Top merchants"
-            description="Highest spend by payee in the current range."
+            description={`Highest spend by payee in ${label}.`}
             noBodyPadding
           >
             {merchants.length === 0 ? (
               <div className="px-5 pb-5">
-                <EmptyState icon={Store} title="No merchant data" />
+                <EmptyState icon={Store} title="No merchant data this month" />
               </div>
             ) : (
               <ul className="divide-y divide-border">
                 {merchants.map((m, i) => (
-                  <li
-                    key={m.description}
-                    className="flex items-center gap-4 px-5 py-3"
-                  >
+                  <li key={m.description} className="flex items-center gap-4 px-5 py-3">
                     <span className="w-6 shrink-0 text-sm text-muted-foreground tabular">
                       {i + 1}
                     </span>

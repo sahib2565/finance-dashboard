@@ -7,6 +7,7 @@ import {
   getSpendByCategory as getSpendByCategoryImpl,
   getSpendTrend as getSpendTrendImpl,
   getTopMerchants as getTopMerchantsImpl,
+  listTransactionMonths as listTransactionMonthsImpl,
 } from '@/lib/server/analytics';
 import type {
   CategorySpend,
@@ -30,4 +31,8 @@ export async function getSpendTrend(range?: DateRange): Promise<SpendTrendPoint[
 
 export async function getTopMerchants(range?: DateRange, limit = 10): Promise<MerchantSpend[]> {
   return getTopMerchantsImpl(range, limit);
+}
+
+export async function getTransactionMonths(): Promise<string[]> {
+  return listTransactionMonthsImpl();
 }

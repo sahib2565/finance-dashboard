@@ -101,6 +101,17 @@ export function cumulativeNetCashflow(
   });
 }
 
+/** Per-month net cashflow (income − spend) over the given months. */
+export function monthlyNet(
+  trend: Map<string, { spend: number; income: number }>,
+  months: string[],
+): { date: string; valueMinor: number }[] {
+  return months.map((period) => {
+    const entry = trend.get(period) ?? { spend: 0, income: 0 };
+    return { date: `${period}-01`, valueMinor: entry.income - entry.spend };
+  });
+}
+
 // ---------------------------------------------------------------------------
 // DB-backed actions
 // ---------------------------------------------------------------------------
@@ -192,6 +203,7 @@ export async function getOverview(): Promise<OverviewSummary> {
   const trend = monthlyTrend(seriesTxns);
   const months = lastNMonths(now, 12);
   const netWorthSeries = cumulativeNetCashflow(trend, months);
+  const monthlyCashflow = monthlyNet(trend, months);
 
   return {
     currency,
@@ -204,7 +216,18 @@ export async function getOverview(): Promise<OverviewSummary> {
     totalDebtMinor,
     monthSpendDeltaPct,
     netWorthSeries,
+    monthlyCashflow,
   };
+}
+
+/** Distinct months (yyyy-MM) that have any transactions, newest first. */
+export async function listTransactionMonths(): Promise<string[]> {
+  const rows = await db
+    .select({ m: sql<string>`to_char(${transactions.txnDate}, 'YYYY-MM')` })
+    .from(transactions)
+    .groupBy(sql`to_char(${transactions.txnDate}, 'YYYY-MM')`)
+    .orderBy(sql`to_char(${transactions.txnDate}, 'YYYY-MM') desc`);
+  return rows.map((r) => r.m);
 }
 
 export async function getSpendByCategory(range?: DateRange): Promise<CategorySpend[]> {

@@ -37,7 +37,8 @@ export interface OverviewSummary {
   monthlyContributionMinor: number; // from settings (the projections contribution)
   totalDebtMinor: number;
   monthSpendDeltaPct: number; // vs previous month, as a fraction (0.12 = +12%)
-  netWorthSeries: TimePoint[];
+  netWorthSeries: TimePoint[]; // cumulative net cashflow (KPI sparkline)
+  monthlyCashflow: TimePoint[]; // per-month income − spending (Overview chart)
 }
 export interface CategorySpend {
   categoryId: string | null;

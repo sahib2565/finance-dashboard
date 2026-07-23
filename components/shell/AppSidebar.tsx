@@ -5,8 +5,11 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { LineChart } from "lucide-react"
 
+import { LogOut } from "lucide-react"
+
 import { cn } from "@/lib/utils"
 import { NAV } from "@/components/shell/nav"
+import { logout } from "@/app/login/actions"
 import {
   Sidebar,
   SidebarContent,
@@ -86,6 +89,15 @@ export function AppSidebar({
       </SidebarContent>
 
       <SidebarFooter>
+        <form action={logout}>
+          <button
+            type="submit"
+            className="flex h-10 w-full items-center gap-3 rounded-lg px-3 text-[0.9375rem] text-sidebar-foreground outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring group-data-[collapsible=icon]:justify-center [&_svg]:size-[18px]"
+          >
+            <LogOut aria-hidden="true" />
+            <span className="group-data-[collapsible=icon]:hidden">Log out</span>
+          </button>
+        </form>
         <p className="px-3 py-1 text-xs text-text-muted group-data-[collapsible=icon]:hidden">
           v1.0
         </p>
