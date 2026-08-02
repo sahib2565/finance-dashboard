@@ -1,3 +1,4 @@
+import { endOfMonth, format, startOfMonth, subMonths } from 'date-fns';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -6,6 +7,7 @@ import {
   lastNMonths,
   monthlyTrend,
   monthsBetween,
+  resolveRange,
   spendByCategory,
   sumIncome,
   sumSpend,
@@ -99,5 +101,24 @@ describe('analytics: date helpers', () => {
 
   it('monthsBetween returns a single month when from/to share a month', () => {
     expect(monthsBetween('2026-03-01', '2026-03-31')).toEqual(['2026-03']);
+  });
+});
+
+describe('analytics: resolveRange', () => {
+  it('defaults the upper bound to end-of-month, not today', () => {
+    // Regression: capping at "today" dropped current-month transactions dated
+    // later in the month (e.g. salary on the 3rd when today is the 2nd), making
+    // the current month vanish from the spend-vs-income trend.
+    const now = new Date();
+    const { from, to } = resolveRange();
+    expect(to).toBe(format(endOfMonth(now), 'yyyy-MM-dd'));
+    expect(from).toBe(format(subMonths(startOfMonth(now), 11), 'yyyy-MM-dd'));
+  });
+
+  it('returns an explicit range unchanged', () => {
+    expect(resolveRange({ from: '2026-08-01', to: '2026-08-31' })).toEqual({
+      from: '2026-08-01',
+      to: '2026-08-31',
+    });
   });
 });

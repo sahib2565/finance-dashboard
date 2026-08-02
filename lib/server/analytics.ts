@@ -116,9 +116,13 @@ export function monthlyNet(
 // DB-backed actions
 // ---------------------------------------------------------------------------
 
-function resolveRange(range?: DateRange): { from: string; to: string } {
+export function resolveRange(range?: DateRange): { from: string; to: string } {
   const now = new Date();
-  const to = range?.to ?? format(now, 'yyyy-MM-dd');
+  // Default the upper bound to the END of the current month, not today. Capping at
+  // "today" silently drops transactions dated later in the current month (e.g. a
+  // salary posted on the 3rd when it's the 2nd), which would make the current month
+  // vanish from the spend-vs-income trend.
+  const to = range?.to ?? format(endOfMonth(now), 'yyyy-MM-dd');
   const from = range?.from ?? format(subMonths(startOfMonth(now), 11), 'yyyy-MM-dd');
   return { from, to };
 }
