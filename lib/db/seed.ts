@@ -19,6 +19,7 @@ const DEFAULT_CATEGORIES = [
   { name: 'Entertainment', color: '#B0A6C9', icon: 'clapperboard' },
   { name: 'Health', color: '#D49A8A', icon: 'heart-pulse' },
   { name: 'Travel', color: '#60A5FA', icon: 'plane' },
+  { name: 'Taxes', color: '#BFA05A', icon: 'landmark' },
   { name: 'Fees & Charges', color: '#F87171', icon: 'receipt' },
   { name: 'Transfers', color: '#A1A1AA', icon: 'arrow-left-right' },
   { name: 'Uncategorized', color: '#71717A', icon: 'circle-help' },
@@ -48,14 +49,17 @@ const DEFAULT_RULES: { pattern: string; category: string }[] = [
 
 async function main() {
   const existing = await db.select().from(categories);
-  let catByName = new Map(existing.map((c) => [c.name, c]));
+  const catByName = new Map(existing.map((c) => [c.name, c]));
 
-  if (existing.length === 0) {
-    const inserted = await db.insert(categories).values(DEFAULT_CATEGORIES).returning();
-    catByName = new Map(inserted.map((c) => [c.name, c]));
-    console.log(`✓ Seeded ${inserted.length} categories`);
+  // Insert any default categories that aren't present yet. Idempotent, and lets
+  // newly-added defaults (e.g. "Taxes") land in an already-populated DB on re-seed.
+  const missing = DEFAULT_CATEGORIES.filter((c) => !catByName.has(c.name));
+  if (missing.length) {
+    const inserted = await db.insert(categories).values(missing).returning();
+    for (const c of inserted) catByName.set(c.name, c);
+    console.log(`✓ Seeded ${inserted.length} categories (${inserted.map((c) => c.name).join(', ')})`);
   } else {
-    console.log('• Categories already present — skipping');
+    console.log('• All default categories already present — skipping');
   }
 
   const existingRules = await db.select().from(categorizationRules);
