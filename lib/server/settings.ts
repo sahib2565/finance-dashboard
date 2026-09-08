@@ -9,7 +9,7 @@ import { settings } from '@/lib/db/schema';
 import type { SettingsInput, SettingsView } from '@/lib/types';
 
 const DEFAULTS: SettingsView = {
-  baseCurrency: 'USD',
+  baseCurrency: 'EUR',
   defaultReturnPct: 7,
   defaultContributionMinor: 0,
   priceRefreshMinutes: 15,

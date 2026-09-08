@@ -33,6 +33,7 @@ import {
 import type { ColumnMapping, ImportError, ImportResult, TxnType } from '@/lib/types';
 
 import { applyRulesToTransactions } from './categorize';
+import { getSettings } from './settings';
 import { normalizeExchange } from '@/lib/market/exchanges';
 
 // ---------------------------------------------------------------------------
@@ -267,7 +268,7 @@ export function holdingDedupeKey(
 /** Normalize one mapped+validated stock row. Pure. */
 export function normalizeStockRow(
   row: StockCsvRow,
-  defaultCurrency = 'USD',
+  defaultCurrency = 'EUR',
 ): NormalizedHolding {
   const ticker = String(row.ticker).trim().toUpperCase();
   if (!ticker) throw new IngestionError('Missing ticker');
@@ -435,6 +436,7 @@ export async function importStocks(
   let skipped = 0;
 
   const seenKeys = new Set<string>();
+  const { baseCurrency } = await getSettings();
   // Cache security ids by ticker+exchange within this import.
   const securityIdByKey = new Map<string, string>();
 
@@ -449,7 +451,7 @@ export async function importStocks(
         continue;
       }
 
-      const norm = normalizeStockRow(parsed.data);
+      const norm = normalizeStockRow(parsed.data, baseCurrency);
 
       if (seenKeys.has(norm.dedupeKey)) {
         skipped++;

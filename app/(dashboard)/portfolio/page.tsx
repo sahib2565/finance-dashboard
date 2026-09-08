@@ -49,6 +49,7 @@ function asOfLabel(iso: string | null): string {
 }
 
 export default async function PortfolioPage() {
+  let loadError = false
   let portfolio = ZERO_PORTFOLIO
   let currency = "EUR"
 
@@ -64,6 +65,7 @@ export default async function PortfolioPage() {
     currency = portfolio.currency || currency
   } catch {
     portfolio = ZERO_PORTFOLIO
+    loadError = true
   }
 
   const fmt = (minor: number) => formatCurrency(minor, currency)
@@ -97,7 +99,11 @@ export default async function PortfolioPage() {
         }
       />
 
-      {holdings.length === 0 ? (
+      {loadError ? (
+        <div role="alert" className="rounded-xl border border-destructive/40 p-5">
+          Portfolio valuation is unavailable. Quotes or exchange rates could not be loaded. Try Refresh prices again shortly.
+        </div>
+      ) : holdings.length === 0 ? (
         <EmptyState
           icon={Wallet}
           title="No holdings yet"
@@ -124,7 +130,7 @@ export default async function PortfolioPage() {
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
             <SectionCard
               title="Holdings"
-              description={`Valued in ${currency}.`}
+              description={`Values and gains in ${currency}; price shown in its trading currency.${portfolio.fxAsOf ? ` FX reference date: ${portfolio.fxAsOf} (daily rates).` : ""}`}
               className="lg:col-span-2"
               noBodyPadding
             >
@@ -164,9 +170,10 @@ export default async function PortfolioPage() {
                         )}
                       </TableCell>
                       <TableCell className="text-right tabular">{h.quantity}</TableCell>
-                      <TableCell className="text-right tabular">{fmt(h.costBasisMinor)}</TableCell>
+                      <TableCell className="text-right tabular">{fmt(h.baseCostBasisMinor)}</TableCell>
                       <TableCell className="text-right tabular">
-                        {h.priceMinor != null ? fmt(h.priceMinor) : "—"}
+                        {h.priceMinor != null ? formatCurrency(h.priceMinor, h.priceCurrency) : "—"}
+                        <span className="ml-1 text-xs text-muted-foreground">{h.priceCurrency}</span>
                       </TableCell>
                       <TableCell className="text-right tabular font-medium text-foreground">
                         {fmt(h.marketValueMinor)}

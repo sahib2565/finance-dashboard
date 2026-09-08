@@ -117,7 +117,7 @@ export default async function OverviewPage() {
         description="Your net worth, cash, spending, portfolio, and debt at a glance."
       />
 
-      {isEmpty ? (
+      {loadError ? <p role="alert">Dashboard totals are unavailable. Check the portfolio quotes and exchange rates, then refresh.</p> : isEmpty ? (
         <EmptyState
           icon={Receipt}
           title="No data yet"

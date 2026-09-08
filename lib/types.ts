@@ -66,7 +66,11 @@ export interface HoldingView {
   name: string | null;
   account: string | null;
   quantity: number;
+  /** Original purchase cost and currency, preserved for editing. */
   costBasisMinor: number;
+  baseCostBasisMinor: number;
+  /** Quote price remains in its original currency; market value and gains use the base currency. */
+  priceCurrency: string;
   priceMinor: number | null;
   marketValueMinor: number;
   gainMinor: number;
@@ -92,6 +96,7 @@ export interface AllocationSlice {
 }
 export interface PortfolioSummary {
   currency: string;
+  fxAsOf?: string | null;
   asOf: string | null;
   totalValueMinor: number;
   totalCostMinor: number;

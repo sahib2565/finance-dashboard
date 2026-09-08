@@ -26,6 +26,7 @@ describe('portfolio: computePortfolio (known inputs → known outputs)', () => {
       quantity: 10,
       costBasisMinor: 150000, // $1,500.00
       currency: 'USD',
+      priceCurrency: 'USD',
       priceMinor: 20000, // $200.00
       priceAsOf: '2026-06-23T11:50:00.000Z', // 10m old → fresh
     },
@@ -38,6 +39,7 @@ describe('portfolio: computePortfolio (known inputs → known outputs)', () => {
       quantity: 5,
       costBasisMinor: 100000, // $1,000.00
       currency: 'USD',
+      priceCurrency: 'USD',
       priceMinor: 22000, // $220.00
       priceAsOf: '2026-06-23T10:00:00.000Z', // 2h old → stale
     },
@@ -90,6 +92,7 @@ describe('portfolio: missing price handled gracefully', () => {
         quantity: 10,
         costBasisMinor: 100000,
         currency: 'USD',
+      priceCurrency: 'USD',
         priceMinor: null,
         priceAsOf: null,
       },
@@ -111,5 +114,50 @@ describe('portfolio: empty', () => {
     expect(s.totalGainPct).toBe(0);
     expect(s.holdings).toHaveLength(0);
     expect(s.asOf).toBeNull();
+  });
+});
+
+
+describe('portfolio: currency conversion', () => {
+  const holding: ValuationInput = {
+    id: 'usd', ticker: 'NVDA', exchange: 'US', name: null, account: null,
+    quantity: 10, costBasisMinor: 150000, currency: 'EUR',
+    priceMinor: 20000, priceCurrency: 'USD', priceAsOf: '2026-09-08T12:00:00Z',
+  };
+  it('converts USD quotes before combining them with EUR holdings and cost bases', () => {
+    const s = computePortfolio([holding, { ...holding, id: 'eur', ticker: 'QDVE',
+      currency: 'EUR', priceCurrency: 'EUR', quantity: 5, priceMinor: 10000, costBasisMinor: 40000 }],
+      { currency: 'EUR', rates: { USD: 1.1 } });
+    expect(s.holdings[0].marketValueMinor).toBe(181818);
+    expect(s.holdings[0].gainMinor).toBe(31818);
+    expect(s.holdings[0].costBasisMinor).toBe(150000);
+    expect(s.holdings[0].priceMinor).toBe(20000);
+    expect(s.holdings[0].priceCurrency).toBe('USD');
+    expect(s.totalValueMinor).toBe(231818);
+    expect(s.totalCostMinor).toBe(190000);
+    expect(s.totalGainMinor).toBe(41818);
+    expect(s.allocation.reduce((sum, a) => sum + a.pct, 0)).toBeCloseTo(1);
+  });
+  it('converts non-base costs for reporting without overwriting original edit values', () => {
+    const s = computePortfolio([{ ...holding, currency: 'USD', costBasisMinor: 100000 }],
+      { currency: 'EUR', rates: { USD: 1.25 } });
+    expect(s.holdings[0].costBasisMinor).toBe(100000);
+    expect(s.holdings[0].currency).toBe('USD');
+    expect(s.holdings[0].baseCostBasisMinor).toBe(80000);
+    expect(s.totalValueMinor).toBe(160000);
+    expect(s.totalGainMinor).toBe(80000);
+  });
+  it('converts the whole position before rounding to avoid fractional-share drift', () => {
+    const s = computePortfolio([{ ...holding, quantity: 100.5, priceMinor: 1 }],
+      { currency: 'EUR', rates: { USD: 3 } });
+    expect(s.totalValueMinor).toBe(34);
+  });
+  it('does not assume a 1:1 rate when FX is missing', () => {
+    expect(() => computePortfolio([holding], { currency: 'EUR' })).toThrow('Exchange rate unavailable');
+  });
+  it('converts in the opposite direction when the dashboard base changes to USD', () => {
+    const s = computePortfolio([{ ...holding, priceCurrency: 'EUR' }], { currency: 'USD', rates: { EUR: 0.8 } });
+    expect(s.totalValueMinor).toBe(250000);
+    expect(s.totalCostMinor).toBe(187500);
   });
 });

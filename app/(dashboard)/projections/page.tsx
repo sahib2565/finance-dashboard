@@ -11,6 +11,7 @@ export default async function ProjectionsPage() {
   let currency = "EUR"
   let annualReturnPct = 7
   let monthlyContributionMinor = 0
+  let valuationError = false
   let currentValueMinor = 0
   let scenarios: ProjectionScenarioView[] = []
 
@@ -28,7 +29,7 @@ export default async function ProjectionsPage() {
     currentValueMinor = portfolio.totalValueMinor
     currency = portfolio.currency || currency
   } catch {
-    currentValueMinor = 0
+    valuationError = true
   }
 
   try {
@@ -45,7 +46,7 @@ export default async function ProjectionsPage() {
         description="Model how your portfolio could grow with steady contributions and returns."
       />
 
-      <ProjectionWorkbench
+      {valuationError ? <p role="alert">Portfolio valuation is unavailable. Refresh portfolio prices and try again.</p> : <ProjectionWorkbench
         currency={currency}
         defaults={{
           currentValueMinor,
@@ -54,7 +55,7 @@ export default async function ProjectionsPage() {
           horizonYears: 20,
         }}
         scenarios={scenarios}
-      />
+      />}
     </div>
   )
 }

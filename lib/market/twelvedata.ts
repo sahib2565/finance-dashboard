@@ -5,7 +5,7 @@
  * Per-ticker failures are skipped.
  */
 import { env } from '@/lib/env';
-import { toMinor } from '@/lib/money';
+import { normalizeQuote } from '@/lib/currency';
 import type { MarketDataProvider, Quote } from './types';
 
 interface TwelveDataQuote {
@@ -56,8 +56,7 @@ export class TwelveDataProvider implements MarketDataProvider {
 
         results.push({
           ticker: ticker.toUpperCase(),
-          priceMinor: toMinor(price),
-          currency: (data.currency ?? 'USD').toUpperCase(),
+          ...normalizeQuote(price, data.currency ?? ''),
           asOf,
         });
       } catch {

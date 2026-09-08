@@ -11,6 +11,8 @@
  * wraps it.
  */
 import Decimal from 'decimal.js';
+import { convertMinor } from '@/lib/currency';
+import { getFxRates } from '@/lib/market/fx';
 import { desc, eq, inArray } from 'drizzle-orm';
 
 import { db } from '@/lib/db';
@@ -28,6 +30,7 @@ export interface ValuationInput {
   currency: string;
   /** Latest price in minor units, or null if no snapshot exists. */
   priceMinor: number | null;
+  priceCurrency: string;
   /** ISO timestamp of the latest price, or null. */
   priceAsOf: string | null;
 }
@@ -43,7 +46,7 @@ export function marketValueMinor(quantity: number, priceMinor: number): number {
  */
 export function computePortfolio(
   inputs: ValuationInput[],
-  opts: { currency?: string; now?: Date; staleAfterMs?: number } = {},
+  opts: { currency?: string; now?: Date; staleAfterMs?: number; rates?: Record<string, number>; fxAsOf?: string | null } = {},
 ): PortfolioSummary {
   const baseCurrency = opts.currency ?? 'USD';
   const now = opts.now ?? new Date();
@@ -56,9 +59,12 @@ export function computePortfolio(
 
   for (const h of inputs) {
     const hasPrice = h.priceMinor != null;
-    const mv = hasPrice ? marketValueMinor(h.quantity, h.priceMinor!) : 0;
-    const gainMinor = hasPrice ? mv - h.costBasisMinor : 0;
-    const gainPct = hasPrice && h.costBasisMinor !== 0 ? gainMinor / h.costBasisMinor : 0;
+    const rates = opts.rates ?? {};
+    const baseCost = convertMinor(h.costBasisMinor, h.currency, baseCurrency, rates);
+    // Convert the entire position before rounding, rather than rounding the unit price first.
+    const mv = hasPrice ? convertMinor(new Decimal(h.quantity).times(h.priceMinor!), h.priceCurrency, baseCurrency, rates) : 0;
+    const gainMinor = hasPrice ? mv - baseCost : 0;
+    const gainPct = hasPrice && baseCost !== 0 ? gainMinor / baseCost : 0;
 
     let stale = true;
     if (hasPrice && h.priceAsOf) {
@@ -75,6 +81,8 @@ export function computePortfolio(
       account: h.account,
       quantity: h.quantity,
       costBasisMinor: h.costBasisMinor,
+      baseCostBasisMinor: baseCost,
+      priceCurrency: h.priceCurrency,
       priceMinor: h.priceMinor,
       marketValueMinor: mv,
       gainMinor,
@@ -85,7 +93,7 @@ export function computePortfolio(
     });
 
     totalValueMinor += mv;
-    totalCostMinor += h.costBasisMinor;
+    totalCostMinor += baseCost;
   }
 
   const totalGainMinor = totalValueMinor - totalCostMinor;
@@ -103,6 +111,7 @@ export function computePortfolio(
 
   return {
     currency: baseCurrency,
+    fxAsOf: opts.fxAsOf ?? null,
     asOf: latestAsOf !== null ? new Date(latestAsOf).toISOString() : null,
     totalValueMinor,
     totalCostMinor,
@@ -158,17 +167,22 @@ export async function getPortfolio(): Promise<PortfolioSummary> {
       costBasisMinor: h.costBasisMinor,
       currency: h.currency,
       priceMinor: latest?.priceMinor ?? null,
+      priceCurrency: latest?.currency ?? h.currency,
       priceAsOf: latest?.capturedAt ? latest.capturedAt.toISOString() : null,
     };
   });
 
+  const fx = await getFxRates(baseCurrency, inputs.flatMap(h => [h.currency, ...(h.priceMinor == null ? [] : [h.priceCurrency])]));
   return computePortfolio(inputs, {
+    rates: fx.rates,
+    fxAsOf: fx.asOf,
     currency: baseCurrency,
     staleAfterMs: refreshMinutes * 60 * 1000 * 2,
   });
 }
 
 interface LatestPrice {
+  currency: string;
   priceMinor: number;
   capturedAt: Date;
 }
@@ -184,6 +198,7 @@ async function loadLatestPrices(
     .select({
       securityId: priceSnapshots.securityId,
       priceMinor: priceSnapshots.priceMinor,
+      currency: priceSnapshots.currency,
       capturedAt: priceSnapshots.capturedAt,
     })
     .from(priceSnapshots)
@@ -192,7 +207,7 @@ async function loadLatestPrices(
 
   for (const row of rows) {
     if (!map.has(row.securityId)) {
-      map.set(row.securityId, { priceMinor: row.priceMinor, capturedAt: row.capturedAt });
+      map.set(row.securityId, { currency: row.currency, priceMinor: row.priceMinor, capturedAt: row.capturedAt });
     }
   }
   return map;
@@ -204,5 +219,5 @@ async function readSettings(): Promise<[string, number]> {
     .from(settings)
     .limit(1);
   const row = rows[0];
-  return [row?.baseCurrency ?? 'USD', row?.refresh ?? 15];
+  return [row?.baseCurrency ?? 'EUR', row?.refresh ?? 15];
 }

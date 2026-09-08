@@ -5,7 +5,7 @@
  */
 import YahooFinance from 'yahoo-finance2';
 
-import { toMinor } from '@/lib/money';
+import { normalizeQuote } from '@/lib/currency';
 import type { MarketDataProvider, Quote } from './types';
 
 // Suppress the library's survey/notice logging noise.
@@ -26,13 +26,13 @@ export class YahooProvider implements MarketDataProvider {
           q?.regularMarketPreviousClose;
         if (price == null || Number.isNaN(price)) continue;
 
-        const currency = (q?.currency ?? 'USD').toUpperCase();
+        if (!q?.currency) continue;
+        const normalized = normalizeQuote(price, q.currency);
         const asOf = toIso(q?.regularMarketTime);
 
         results.push({
           ticker: ticker.toUpperCase(),
-          priceMinor: toMinor(price),
-          currency,
+          ...normalized,
           asOf,
         });
       } catch {

@@ -218,3 +218,11 @@ describe('ingestion: normalizeStockRow + holdings dedupe', () => {
     expect(() => normalizeStockRow({ ticker: 'AAPL', quantity: 'NaN', cost_basis: '100' })).toThrow();
   });
 });
+
+
+it('stock cost currency defaults to EUR and respects an explicit or configured currency', () => {
+  const row = { ticker: 'NVDA', quantity: '2', unit_cost: '100', exchange: 'US' };
+  expect(normalizeStockRow(row).currency).toBe('EUR');
+  expect(normalizeStockRow(row, 'GBP').currency).toBe('GBP');
+  expect(normalizeStockRow({ ...row, currency: 'USD' }, 'EUR').currency).toBe('USD');
+});

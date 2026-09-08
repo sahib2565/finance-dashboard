@@ -15,7 +15,8 @@ import { EmptyState } from "@/components/states"
 import { CategoryDonut, type CategoryDonutDatum } from "@/components/charts/CategoryDonut"
 import { SpendTrendChart, type SpendTrendDatum } from "@/components/charts/SpendTrendChart"
 import { chartColor } from "@/components/charts/chart-tokens"
-import { MonthPicker } from "./MonthPicker"
+import { PeriodPicker } from "./PeriodPicker"
+import { spendingPeriod } from "@/lib/spending-period"
 
 export const dynamic = "force-dynamic"
 
@@ -28,23 +29,10 @@ function periodLabel(period: string): string {
   return d.toLocaleDateString("en-US", { month: "short", year: "numeric" })
 }
 
-function monthTitle(month: string): string {
-  const [y, m] = month.split("-")
-  const d = new Date(Number(y), Number(m) - 1, 1)
-  if (Number.isNaN(d.getTime())) return month
-  return d.toLocaleDateString("en-US", { month: "long", year: "numeric" })
-}
-
-function monthRange(month: string): { from: string; to: string } {
-  const [y, m] = month.split("-").map(Number)
-  const last = new Date(y, m, 0).getDate() // last day of the month
-  return { from: `${month}-01`, to: `${month}-${String(last).padStart(2, "0")}` }
-}
-
 export default async function SpendingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ month?: string }>
+  searchParams: Promise<{ month?: string; year?: string }>
 }) {
   const sp = await searchParams
 
@@ -63,11 +51,8 @@ export default async function SpendingPage({
     months = []
   }
 
-  // Selected month: valid query param, else newest available, else the current month.
-  const nowMonth = new Date().toISOString().slice(0, 7)
-  const month = sp.month && months.includes(sp.month) ? sp.month : (months[0] ?? nowMonth)
-  const range = monthRange(month)
-  const label = monthTitle(month)
+  const period = spendingPeriod(sp, months)
+  const { range, label } = period
 
   let categories: CategorySpend[] = []
   let trend: SpendTrendPoint[] = []
@@ -79,7 +64,7 @@ export default async function SpendingPage({
     categories = []
   }
   try {
-    trend = await getSpendTrend()
+    trend = await getSpendTrend(period.mode === "year" ? range : undefined)
   } catch {
     trend = []
   }
@@ -112,7 +97,7 @@ export default async function SpendingPage({
         eyebrow="Analytics"
         title="Spending"
         description="Where your money goes — by category, over time, and by merchant."
-        actions={months.length > 0 ? <MonthPicker months={months} value={month} /> : undefined}
+        actions={<PeriodPicker months={months} mode={period.mode} value={period.value} currentYear={new Date().getFullYear()} />}
       />
 
       {months.length === 0 ? (
@@ -131,7 +116,7 @@ export default async function SpendingPage({
             >
               {categories.length === 0 ? (
                 <div className="py-6">
-                  <EmptyState title="No spend this month" />
+                  <EmptyState title="No spend this period" />
                 </div>
               ) : (
                 <CategoryDonut
@@ -150,7 +135,7 @@ export default async function SpendingPage({
             >
               {categories.length === 0 ? (
                 <div className="px-5 pb-5">
-                  <EmptyState title="No categorized spend this month" />
+                  <EmptyState title="No categorized spend this period" />
                 </div>
               ) : (
                 <ul className="divide-y divide-border">
@@ -182,7 +167,7 @@ export default async function SpendingPage({
 
           <SectionCard
             title="Spend vs income"
-            description="Monthly totals across the available history."
+            description={period.mode === "year" ? `Monthly totals for ${label}.` : "Monthly totals across the available history."}
           >
             <SpendTrendChart data={trendData} currency={currency} />
           </SectionCard>
@@ -194,7 +179,7 @@ export default async function SpendingPage({
           >
             {merchants.length === 0 ? (
               <div className="px-5 pb-5">
-                <EmptyState icon={Store} title="No merchant data this month" />
+                <EmptyState icon={Store} title="No merchant data this period" />
               </div>
             ) : (
               <ul className="divide-y divide-border">

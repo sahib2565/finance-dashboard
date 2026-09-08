@@ -81,6 +81,7 @@ function HoldingForm({
   const [isPending, startTransition] = React.useTransition()
   const isEdit = Boolean(holding)
 
+  const [costCurrency, setCostCurrency] = React.useState(holding?.currency ?? currency)
   const [ticker, setTicker] = React.useState(holding?.ticker ?? "")
   const [exchange, setExchange] = React.useState(holding?.exchange ?? "")
   const [quantity, setQuantity] = React.useState(holding ? String(holding.quantity) : "")
@@ -117,7 +118,7 @@ function HoldingForm({
           quantity: qty,
           unitCostMinor,
           account: account.trim() || null,
-          currency,
+          currency: costCurrency,
         })
         toast.success(isEdit ? "Position updated" : "Position added")
         onDone()
@@ -194,7 +195,7 @@ function HoldingForm({
             />
           </div>
           <div className="grid gap-2">
-            <Label htmlFor="pos-price">Medium price ({currency})</Label>
+            <Label htmlFor="pos-price">Medium price ({costCurrency})</Label>
             <Input
               id="pos-price"
               type="number"
@@ -208,6 +209,12 @@ function HoldingForm({
           </div>
         </div>
 
+        <div className="grid gap-2">
+          <Label htmlFor="pos-currency">Purchase-cost currency</Label>
+          <Input id="pos-currency" value={costCurrency} required pattern="[A-Z]{3}" maxLength={3}
+            onChange={e => setCostCurrency(e.target.value.toUpperCase())} />
+          <p className="text-xs text-muted-foreground">Currency of your average buy price, such as EUR or USD. This can differ from the trading currency.</p>
+        </div>
         <div className="grid gap-2">
           <Label htmlFor="pos-account">Account</Label>
           <Input

@@ -117,3 +117,12 @@ docs/                 # MASTER_PLAN companion docs
 ## License
 
 Personal project — all rights reserved by the owner.
+
+
+### Portfolio FX and yearly spending
+
+Portfolio valuation retains each quote's currency and converts position market values into the configured base currency before summing. Cost basis stays stored in its original purchase currency for editing; its reporting equivalent uses the same current FX rates. Gains for foreign-currency costs are therefore a current-rate estimate, not tax-accounting or historical-FX gains. Quotes remain displayed in their trading currency. Daily reference rates come from [Frankfurter v1](https://frankfurter.dev/v1/), are cached for one hour, and show their reference date. Missing/invalid rates or rates over seven days old make valuation unavailable rather than assuming parity. No financial amounts are sent to the FX provider. GBp/GBX quotes are normalized to GBP at ingestion.
+
+Stock CSV `currency` means **purchase-cost currency**, independent of exchange and quote currency; omitted values use Settings' base currency (EUR by default). Existing rows are never re-denominated automatically. Manual position editing includes a purchase-cost currency field.
+
+Spending supports Monthly and Yearly views. `?year=2026` selects January 1 through December 31 for By category, Category breakdown, Top merchants, and the twelve monthly trend buckets. `?month=2026-08` keeps the monthly breakdown and existing trailing trend. Transfers remain excluded and family transactions remain included in Spending, matching the existing scope. Years without spending show an empty breakdown.

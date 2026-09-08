@@ -371,3 +371,12 @@ being built in parallel by subagents; frontend pages come next.
 
 > Stretch items (Monte Carlo, snowball/avalanche, value-over-time history) are marked inline and can be
 > cut from v1.0 without breaking the done-list.
+
+
+## FX and yearly spending update
+
+- ☑ Keep native quote and purchase-cost currencies separate; convert portfolio totals and gains to the base currency.
+- ☑ Daily FX provider, precision-preserving conversion, rate date, explicit unavailable states.
+- ☑ Preserve cost currency on edit; use configured currency for stock imports without a currency column.
+- ☑ Add Yearly Spending with full-year categories/merchants and twelve-month chart; keep Monthly mode.
+- ☑ Verification: 111 tests passed, including currency/FX failures and calendar boundaries; typecheck, lint, and production build passed. Read-only database totals match yearly analytics; production UI verified for 2026/2027 selection and native quote/base valuation labels.

@@ -28,6 +28,7 @@ export async function upsertHolding(input: HoldingInput): Promise<{ id: string }
   const exchange = normalizeExchange(input.exchange);
   const account = input.account?.trim() || null;
   const currency = (input.currency ?? 'EUR').toUpperCase();
+  if (!/^[A-Z]{3}$/.test(currency)) throw new Error('Invalid purchase-cost currency');
 
   const quantityDec = new Decimal(input.quantity || 0);
   if (!quantityDec.isFinite() || quantityDec.lte(0)) {
