@@ -32,6 +32,7 @@ export interface OverviewSummary {
   netWorthMinor: number;
   cashMinor: number;
   portfolioValueMinor: number;
+  assetsValueMinor: number; // estimated value of manually tracked assets, in base currency
   monthSpendMinor: number; // personal-only, this month
   monthIncomeMinor: number; // personal income, this month
   monthlyContributionMinor: number; // from settings (the projections contribution)
@@ -39,6 +40,35 @@ export interface OverviewSummary {
   monthSpendDeltaPct: number; // vs previous month, as a fraction (0.12 = +12%)
   netWorthSeries: TimePoint[]; // cumulative net cashflow (KPI sparkline)
   monthlyCashflow: TimePoint[]; // per-month income − spending (Overview chart)
+}
+
+// ---- Manually valued assets (separate from market holdings) ----
+export interface AssetInput {
+  id?: string;
+  name: string;
+  valueMinor: number;
+  currency: string;
+  annualChangePct: number;
+  valuationDate: string;
+  notes?: string | null;
+}
+export interface AssetView extends AssetInput {
+  id: string;
+  notes: string | null;
+}
+export interface AssetsSummary {
+  currency: string;
+  asOf: string;
+  fxAsOf: string | null;
+  totalValueMinor: number;
+  nextYearValueMinor: number;
+  annualChangeMinor: number;
+  assets: Array<AssetView & {
+    estimatedValueMinor: number;
+    nextYearValueMinor: number;
+    baseValueMinor: number;
+    baseNextYearValueMinor: number;
+  }>;
 }
 export interface CategorySpend {
   categoryId: string | null;

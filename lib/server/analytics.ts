@@ -7,7 +7,7 @@
  *  - getSpendTrend(range): monthly spend + income (last 12 months by default).
  *  - getTopMerchants(range, limit): debits grouped by description.
  *
- * Net worth = Σ(cash accounts) + portfolio.totalValueMinor − Σ(debt remaining).
+ * Net worth = Σ(cash accounts) + portfolio + estimated assets − Σ(debt remaining).
  * Month spend/income on the Overview are PERSONAL-only (family-tagged txns excluded).
  * "Transfers"-category transactions are excluded everywhere — they move money between
  *   your own accounts, so they count as neither spend nor income.
@@ -32,6 +32,7 @@ import type {
 import { getPortfolio } from './portfolio';
 import { listDebts } from './debt';
 import { cashTotalMinor } from './cash';
+import { getAssetsSummary } from './assets';
 
 // ---------------------------------------------------------------------------
 // Pure aggregation helpers (DB-free, testable)
@@ -173,8 +174,9 @@ export async function getOverview(): Promise<OverviewSummary> {
   // Combined cash across all bank accounts.
   const cashMinor = await cashTotalMinor();
 
-  // Net worth = cash + portfolio − debt.
-  const netWorthMinor = cashMinor + portfolioValueMinor - totalDebtMinor;
+  const assetsValueMinor = (await getAssetsSummary(currency)).totalValueMinor;
+  // User-entered assets are separate from bank balances and Portfolio holdings.
+  const netWorthMinor = cashMinor + portfolioValueMinor + assetsValueMinor - totalDebtMinor;
 
   // Monthly contribution (the projections assumption) from settings.
   const settingsRows = await db
@@ -214,6 +216,7 @@ export async function getOverview(): Promise<OverviewSummary> {
     netWorthMinor,
     cashMinor,
     portfolioValueMinor,
+    assetsValueMinor,
     monthSpendMinor,
     monthIncomeMinor,
     monthlyContributionMinor,

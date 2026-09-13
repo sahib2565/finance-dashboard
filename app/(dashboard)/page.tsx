@@ -19,6 +19,7 @@ const ZERO_OVERVIEW: OverviewSummary = {
   netWorthMinor: 0,
   cashMinor: 0,
   portfolioValueMinor: 0,
+  assetsValueMinor: 0,
   monthSpendMinor: 0,
   monthIncomeMinor: 0,
   monthlyContributionMinor: 0,
@@ -103,6 +104,7 @@ export default async function OverviewPage() {
     overview.netWorthMinor === 0 &&
     overview.cashMinor === 0 &&
     overview.portfolioValueMinor === 0 &&
+    overview.assetsValueMinor === 0 &&
     overview.monthSpendMinor === 0 &&
     overview.monthIncomeMinor === 0 &&
     overview.totalDebtMinor === 0 &&
@@ -114,10 +116,10 @@ export default async function OverviewPage() {
       <PageHeader
         eyebrow="Dashboard"
         title="Overview"
-        description="Your net worth, cash, spending, portfolio, and debt at a glance."
+        description="Your net worth, cash, spending, portfolio, assets, and debt at a glance."
       />
 
-      {loadError ? <p role="alert">Dashboard totals are unavailable. Check the portfolio quotes and exchange rates, then refresh.</p> : isEmpty ? (
+      {loadError ? <p role="alert">Dashboard totals are unavailable. Check your assets, portfolio quotes, and exchange rates, then refresh.</p> : isEmpty ? (
         <EmptyState
           icon={Receipt}
           title="No data yet"
@@ -134,6 +136,7 @@ export default async function OverviewPage() {
             />
             <StatCard label="Cash" value={fmt(overview.cashMinor)} />
             <StatCard label="Portfolio value" value={fmt(overview.portfolioValueMinor)} />
+            <StatCard label="Assets (estimated)" value={fmt(overview.assetsValueMinor)} />
             <StatCard label="Total debt" value={fmt(overview.totalDebtMinor)} />
             <StatCard
               label="Monthly spend"

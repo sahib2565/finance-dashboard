@@ -396,3 +396,11 @@ Portfolio valuation retains each quote's currency and converts position market v
 Stock CSV `currency` means **purchase-cost currency**, independent of exchange and quote currency; omitted values use Settings' base currency (EUR by default). Existing rows are never re-denominated automatically. Manual position editing includes a purchase-cost currency field.
 
 Spending supports Monthly and Yearly views. `?year=2026` selects January 1 through December 31 for By category, Category breakdown, Top merchants, and the twelve monthly trend buckets. `?month=2026-08` keeps the monthly breakdown and existing trailing trend. Transfers remain excluded and family transactions remain included in Spending, matching the existing scope. Years without spending show an empty breakdown.
+
+### Manually valued assets
+
+Migration `0003_clean_sentinels.sql` adds `assets`: UUID id, name, bigint value_minor (hundredths), ISO currency, numeric(7,3) annual_change_pct, valuation_date, optional notes, created_at and updated_at. These are independent valuations, with no transaction or holding linkage. Update/delete targets an exact UUID; editing a deleted row fails instead of recreating it. Server actions authenticate the session and invalidate Assets and Overview after mutations.
+
+Input limits: name 1–120 characters, value 0–100,000,000,000,000 minor units, annual rate −100 to 1,000% with up to three decimals, valid valuation date on/before today, notes up to 2,000 characters. Database checks also enforce value/rate ranges. The formula is `stored value × (1 + annual rate / 100) ^ (elapsed UTC days / 365.25)`. Negative elapsed time is clamped to zero; −100% means zero after the valuation date. Estimates exceeding safe integer range are rejected. Stored values never accrue in-place.
+
+Summary totals convert native estimates using daily reference FX. Missing FX is explicit; the stored list and editing remain available independently. Net worth is cash + portfolio + estimated assets − debt. Spending/budget calculations and the portfolio projection engine do not consume assets. One-year asset estimates hold FX rates constant. `tests/integration/assets.ts` verifies CRUD persistence and net-worth integration only against a disposable database named `assetstest`.

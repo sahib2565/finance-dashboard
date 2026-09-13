@@ -380,3 +380,11 @@ being built in parallel by subagents; frontend pages come next.
 - ☑ Preserve cost currency on edit; use configured currency for stock imports without a currency column.
 - ☑ Add Yearly Spending with full-year categories/merchants and twelve-month chart; keep Monthly mode.
 - ☑ Verification: 111 tests passed, including currency/FX failures and calendar boundaries; typecheck, lint, and production build passed. Read-only database totals match yearly analytics; production UI verified for 2026/2027 selection and native quote/base valuation labels.
+
+## Assets page
+
+- ☑ Add Assets navigation, responsive summary/cards, add/edit forms and confirmed deletion.
+- ☑ Add asset valuation schema, additive migration, validated and authenticated actions.
+- ☑ Estimate appreciation/depreciation from a valuation date; preserve native currency and entered value; include converted estimates in net worth.
+- ☑ Verify 137 unit tests, lint, typecheck and production build. Migrations applied twice successfully to a disposable PostgreSQL database; persistence, editing, invalid input, deletion and net-worth integration verified.
+- ☑ Production browser verified add/edit, depreciation/growth estimates, deletion confirmation, sidebar navigation, and Overview net-worth updates.

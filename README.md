@@ -126,3 +126,11 @@ Portfolio valuation retains each quote's currency and converts position market v
 Stock CSV `currency` means **purchase-cost currency**, independent of exchange and quote currency; omitted values use Settings' base currency (EUR by default). Existing rows are never re-denominated automatically. Manual position editing includes a purchase-cost currency field.
 
 Spending supports Monthly and Yearly views. `?year=2026` selects January 1 through December 31 for By category, Category breakdown, Top merchants, and the twelve monthly trend buckets. `?month=2026-08` keeps the monthly breakdown and existing trailing trend. Transfers remain excluded and family transactions remain included in Spending, matching the existing scope. Years without spending show an empty breakdown.
+
+### Assets
+
+The **Assets** navigation page tracks property, vehicles, and other valuables. Add, edit, or delete an asset with its name, value, currency, annual percentage change, valuation date, and optional notes. Negative percentages represent depreciation. Record a new value and date when you get an updated appraisal. Avoid adding bank balances or stocks already tracked elsewhere.
+
+The page shows estimated value today, value one year ahead, and annual change. Estimates compound from the valuation date using elapsed UTC calendar days divided by 365.25. A 0% rate keeps the value unchanged; −100% produces zero after the valuation date. Entered values remain preserved. Totals convert to the base currency using the existing daily FX service and contribute to Overview net worth; they do not change spending, income, the spending budget, or portfolio projections. Future FX changes are not forecast.
+
+This update adds the `assets` table through migration `0003_clean_sentinels.sql`. For a local Node setup, run `pnpm db:migrate` before starting the updated app. For Docker, run `docker compose up --build -d` so the migration service runs before the app and worker.

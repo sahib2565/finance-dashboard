@@ -8,11 +8,12 @@
  *  - Calendar events use `date`; machine events use `timestamptz`.
  *  - Every importable row carries a deterministic `dedupe_key` (see DATA_MODEL §6) so re-imports upsert.
  */
-import { relations } from 'drizzle-orm';
+import { relations, sql } from 'drizzle-orm';
 import {
   bigint,
   boolean,
   char,
+  check,
   date,
   index,
   integer,
@@ -198,6 +199,21 @@ export const cashAccounts = pgTable('cash_accounts', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const assets = pgTable('assets', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  name: text('name').notNull(),
+  valueMinor: bigint('value_minor', { mode: 'number' }).notNull(),
+  currency: char('currency', { length: 3 }).notNull().default('EUR'),
+  annualChangePct: numeric('annual_change_pct', { precision: 7, scale: 3 }).notNull().default('0'),
+  valuationDate: date('valuation_date').notNull(),
+  notes: text('notes'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  check('assets_value_range', sql`${t.valueMinor} >= 0 AND ${t.valueMinor} <= 100000000000000`),
+  check('assets_rate_range', sql`${t.annualChangePct} >= -100 AND ${t.annualChangePct} <= 1000`),
+]);
 
 // ---------------------------------------------------------------------------
 // Relations (used by the drizzle query API; ignored by migration generation)
