@@ -19,8 +19,16 @@ import type {
   TransactionInput,
   TransactionQuery,
 } from '@/lib/types';
+import { revalidatePath } from 'next/cache';
+import { requireSession } from '@/lib/server/session';
+import { DebtPaymentError } from '@/lib/server/debt-ledger';
+
+function refreshLedger() {
+  for (const path of ['/transactions', '/debt', '/spending', '/']) revalidatePath(path);
+}
 
 export async function listTransactions(query?: TransactionQuery): Promise<PaginatedTransactions> {
+  await requireSession();
   return listTransactionsImpl(query);
 }
 
@@ -28,25 +36,43 @@ export async function setTransactionCategory(
   id: string,
   categoryId: string | null,
 ): Promise<void> {
-  return setTransactionCategoryImpl(id, categoryId);
+  await requireSession();
+  await setTransactionCategoryImpl(id, categoryId);
+  refreshLedger();
 }
 
 export async function listCategories(): Promise<CategoryView[]> {
+  await requireSession();
   return listCategoriesImpl();
 }
 
 export async function createRule(input: RuleInput): Promise<{ id: string; recategorized: number }> {
-  return createRuleImpl(input);
+  await requireSession();
+  const result = await createRuleImpl(input);
+  refreshLedger();
+  return result;
 }
 
-export async function upsertTransaction(input: TransactionInput): Promise<{ id: string }> {
-  return upsertTransactionImpl(input);
+export async function upsertTransaction(input: TransactionInput): Promise<{ id: string } | { error: string }> {
+  await requireSession();
+  try {
+    const result = await upsertTransactionImpl(input);
+    refreshLedger();
+    return result;
+  } catch (error) {
+    if (error instanceof DebtPaymentError) return { error: error.message };
+    throw error;
+  }
 }
 
 export async function deleteTransaction(id: string): Promise<void> {
-  return deleteTransactionImpl(id);
+  await requireSession();
+  await deleteTransactionImpl(id);
+  refreshLedger();
 }
 
 export async function setTransactionPersonal(id: string, isPersonal: boolean): Promise<void> {
-  return setTransactionPersonalImpl(id, isPersonal);
+  await requireSession();
+  await setTransactionPersonalImpl(id, isPersonal);
+  refreshLedger();
 }

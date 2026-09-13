@@ -167,7 +167,7 @@ export async function getOverview(): Promise<OverviewSummary> {
   const currency = portfolio.currency;
   const portfolioValueMinor = portfolio.totalValueMinor;
 
-  // Total debt = sum of each debt's REMAINING amount (auto-advanced by elapsed months).
+  // Total debt = remaining balances after opening progress and linked payments.
   const debtList = await listDebts();
   const totalDebtMinor = debtList.reduce((acc, d) => acc + d.remainingMinor, 0);
 

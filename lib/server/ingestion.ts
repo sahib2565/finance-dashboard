@@ -382,12 +382,13 @@ export async function importTransactions(
           target: transactions.dedupeKey,
           set: {
             // Refresh the descriptive/source fields on re-import. NEVER touch
-            // categoryId/categoryLocked here — manual overrides must survive.
+            // categoryId/categoryLocked/debtId here — manual overrides must survive.
+            // Linked payment amounts/currencies/types also survive a repeated import.
             description: norm.description,
             rawDescription: norm.rawDescription,
-            amountMinor: norm.amountMinor,
-            currency: norm.currency,
-            type: norm.type,
+            amountMinor: sql`case when ${transactions.debtId} is null then ${norm.amountMinor} else ${transactions.amountMinor} end`,
+            currency: sql`case when ${transactions.debtId} is null then ${norm.currency} else ${transactions.currency} end`,
+            type: sql`case when ${transactions.debtId} is null then ${norm.type} else ${transactions.type} end`,
             account: norm.account,
             isPersonal,
             sourceFile: fileName,

@@ -6,7 +6,7 @@ import { ChevronLeft, ChevronRight, Pencil, Search, User, Users } from "lucide-r
 import { toast } from "sonner"
 
 import { setTransactionCategory, setTransactionPersonal } from "@/app/actions/transactions"
-import type { CategoryView, TransactionView } from "@/lib/types"
+import type { CategoryView, DebtView, TransactionView } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -33,6 +33,7 @@ const UNCATEGORIZED = "__none__"
 export type TransactionsTableProps = {
   rows: TransactionView[]
   categories: CategoryView[]
+  debts: DebtView[]
   total: number
   page: number
   pageSize: number
@@ -40,12 +41,8 @@ export type TransactionsTableProps = {
   initialSearch: string
 }
 
-function useMoney(currency: string) {
-  const nf = React.useMemo(
-    () => new Intl.NumberFormat("en-US", { style: "currency", currency }),
-    [currency]
-  )
-  return React.useCallback((minor: number) => nf.format(minor / 100), [nf])
+function moneyLabel(minor: number, currency: string) {
+  return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(minor / 100)
 }
 
 function dateLabel(iso: string): string {
@@ -57,6 +54,7 @@ function dateLabel(iso: string): string {
 export function TransactionsTable({
   rows,
   categories,
+  debts,
   total,
   page,
   pageSize,
@@ -66,7 +64,6 @@ export function TransactionsTable({
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
-  const fmt = useMoney(currency)
   const [isPending, startTransition] = React.useTransition()
   const [search, setSearch] = React.useState(initialSearch)
   // Track in-flight edits per row so the controls reflect optimistic state.
@@ -103,6 +100,7 @@ export function TransactionsTable({
   }
 
   function onRecategorize(row: TransactionView, value: string) {
+    if (row.debtId) return
     const categoryId = value === UNCATEGORIZED ? null : value
     setPendingCat((m) => ({ ...m, [row.id]: categoryId }))
     startTransition(async () => {
@@ -167,7 +165,7 @@ export function TransactionsTable({
             Search
           </Button>
         </form>
-        <TransactionDialog categories={categories} currency={currency} />
+        <TransactionDialog categories={categories} debts={debts} currency={currency} />
       </div>
 
       <Table>
@@ -195,14 +193,19 @@ export function TransactionsTable({
                 </TableCell>
                 <TableCell className="max-w-[20rem] truncate font-medium text-foreground">
                   {row.description}
+                  {row.debtId && (
+                    <div className="truncate text-xs font-normal text-muted-foreground" title={row.debtName ?? undefined}>
+                      Debt payment · {row.debtName ?? "Linked debt"}
+                    </div>
+                  )}
                 </TableCell>
                 <TableCell className="text-muted-foreground">
                   {row.account ?? "—"}
                 </TableCell>
                 <TableCell>
-                  {row.categoryLocked ? (
+                  {row.debtId || row.categoryLocked ? (
                     <Badge variant="outline" className="gap-1">
-                      {row.categoryName ?? "Locked"}
+                      {row.debtId ? "Debt" : row.categoryName ?? "Locked"}
                     </Badge>
                   ) : (
                     <Select
@@ -251,12 +254,13 @@ export function TransactionsTable({
                   }
                 >
                   {isCredit ? "+" : "−"}
-                  {fmt(Math.abs(row.amountMinor))}
+                  {moneyLabel(Math.abs(row.amountMinor), row.currency)}
                 </TableCell>
                 <TableCell>
                   <TransactionDialog
                     transaction={row}
                     categories={categories}
+                    debts={debts}
                     currency={currency}
                     trigger={
                       <button

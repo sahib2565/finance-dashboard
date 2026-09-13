@@ -5,10 +5,10 @@
  */
 import { randomUUID } from 'node:crypto';
 
-import { and, asc, count, desc, eq, gte, ilike, lte, or, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, ilike, lte, or, sql, ne, type SQL } from 'drizzle-orm';
 
 import { db } from '@/lib/db';
-import { categories, transactions } from '@/lib/db/schema';
+import { categories, transactions, debts } from '@/lib/db/schema';
 import type {
   CategoryView,
   PaginatedTransactions,
@@ -19,6 +19,8 @@ import type {
 
 import { applyRulesToTransactions } from './categorize';
 import { normalizeDate } from './ingestion';
+import { z } from 'zod';
+import { DebtPaymentError, lockDebtLedger } from './debt-ledger';
 
 const DEFAULT_PAGE_SIZE = 50;
 const MAX_PAGE_SIZE = 200;
@@ -69,9 +71,12 @@ export async function listTransactions(
       categoryColor: categories.color,
       categoryLocked: transactions.categoryLocked,
       isPersonal: transactions.isPersonal,
+      debtId: transactions.debtId,
+      debtName: debts.name,
     })
     .from(transactions)
     .leftJoin(categories, eq(transactions.categoryId, categories.id))
+    .leftJoin(debts, eq(transactions.debtId, debts.id))
     .where(where)
     .orderBy(desc(transactions.txnDate), desc(transactions.importedAt))
     .limit(pageSize)
@@ -90,6 +95,8 @@ export async function listTransactions(
     categoryColor: r.categoryColor,
     categoryLocked: r.categoryLocked,
     isPersonal: r.isPersonal,
+    debtId: r.debtId,
+    debtName: r.debtName,
   }));
 
   return { rows: view, total, page, pageSize };
@@ -142,49 +149,59 @@ export async function upsertTransaction(input: TransactionInput): Promise<{ id: 
     throw new Error('Amount must be greater than zero');
   }
 
-  const categoryId = input.categoryId ?? null;
-  const values = {
-    txnDate,
-    description,
-    rawDescription: description,
-    amountMinor,
-    currency: (input.currency ?? 'EUR').toUpperCase(),
-    type: input.type,
-    categoryId,
-    categoryLocked: categoryId != null,
-    isPersonal: input.isPersonal,
-    account: input.account?.trim() || null,
-  };
+  if (!Number.isSafeInteger(amountMinor)) throw new Error('Amount is too large');
+  if (input.id) z.uuid().parse(input.id);
+  if (input.debtId) z.uuid().parse(input.debtId);
+  if (input.categoryId) z.uuid().parse(input.categoryId);
+  z.enum(['debit', 'credit']).parse(input.type);
+  z.boolean().parse(input.isPersonal);
+  const currency = z.string().regex(/^[A-Z]{3}$/).parse((input.currency ?? 'EUR').trim().toUpperCase());
 
-  if (input.id) {
-    const updated = await db
-      .update(transactions)
-      .set(values)
-      .where(eq(transactions.id, input.id))
-      .returning({ id: transactions.id });
-    if (updated[0]) {
-      if (categoryId == null) await bestEffortCategorize([updated[0].id]);
-      return { id: updated[0].id };
+  const result = await db.transaction(async tx => {
+    await lockDebtLedger(tx);
+    const [old] = input.id ? await tx.select().from(transactions).where(eq(transactions.id, input.id)) : [];
+    if (input.id && !old) throw new DebtPaymentError('Transaction no longer exists');
+    // Undefined preserves a link for older callers; null explicitly unlinks it.
+    const debtId = input.debtId === undefined ? (old?.debtId ?? null) : input.debtId;
+    let categoryId = input.categoryId ?? null;
+    if (debtId) {
+      const [debt] = await tx.select().from(debts).where(eq(debts.id, debtId));
+      if (!debt) throw new DebtPaymentError('The selected debt no longer exists');
+      if (input.type !== 'debit') throw new DebtPaymentError('A debt payment must be an expense');
+      if (currency !== debt.currency) throw new DebtPaymentError(`Use ${debt.currency} for this debt payment`);
+      if (txnDate < debt.paymentTrackingStartDate) {
+        throw new DebtPaymentError(`Payments for this debt can be linked from ${debt.paymentTrackingStartDate}. Earlier payments are already covered by the opening progress.`);
+      }
+      if (txnDate > new Date().toISOString().slice(0, 10)) throw new DebtPaymentError('Only payments already made can be linked to a debt');
+      const [sum] = await tx.select({ paid: sql<string>`coalesce(sum(${transactions.amountMinor}), 0)` })
+        .from(transactions).where(and(eq(transactions.debtId, debtId), input.id ? ne(transactions.id, input.id) : undefined));
+      const available = debt.monthlyPaymentMinor * debt.monthsTotal - debt.openingPaidMinor - Number(sum.paid);
+      if (amountMinor > available) throw new DebtPaymentError('Payment exceeds the amount remaining on this debt');
+      const [category] = await tx.select({ id: categories.id }).from(categories)
+        .where(sql`lower(${categories.name}) = 'debt'`).orderBy(categories.createdAt).limit(1);
+      if (!category) throw new DebtPaymentError('The Debt category is missing. Apply the database migration first.');
+      categoryId = category.id;
     }
-    // Fall through to insert if the id no longer exists.
-  }
-
-  const inserted = await db
-    .insert(transactions)
-    .values({
-      ...values,
-      dedupeKey: `manual:${randomUUID()}`,
-      sourceFile: 'manual',
-    })
-    .returning({ id: transactions.id });
-  const id = inserted[0]!.id;
-
-  if (categoryId == null) await bestEffortCategorize([id]);
-  return { id };
+    const values = {
+      txnDate, description, rawDescription: description, amountMinor, currency,
+      type: input.type, categoryId, categoryLocked: categoryId != null,
+      isPersonal: input.isPersonal, account: input.account?.trim() || null, debtId,
+    };
+    const [row] = old
+      ? await tx.update(transactions).set(values).where(eq(transactions.id, old.id)).returning({ id: transactions.id })
+      : await tx.insert(transactions).values({ ...values, dedupeKey: `manual:${randomUUID()}`, sourceFile: 'manual' }).returning({ id: transactions.id });
+    return { id: row.id, categorize: categoryId == null };
+  });
+  if (result.categorize) await bestEffortCategorize([result.id]);
+  return { id: result.id };
 }
 
 export async function deleteTransaction(id: string): Promise<void> {
-  await db.delete(transactions).where(eq(transactions.id, id));
+  z.uuid().parse(id);
+  await db.transaction(async tx => {
+    await lockDebtLedger(tx);
+    await tx.delete(transactions).where(eq(transactions.id, id));
+  });
 }
 
 /** Flip a single transaction between personal and family. */

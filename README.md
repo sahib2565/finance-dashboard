@@ -134,3 +134,13 @@ The **Assets** navigation page tracks property, vehicles, and other valuables. A
 The page shows estimated value today, value one year ahead, and annual change. Estimates compound from the valuation date using elapsed UTC calendar days divided by 365.25. A 0% rate keeps the value unchanged; −100% produces zero after the valuation date. Entered values remain preserved. Totals convert to the base currency using the existing daily FX service and contribute to Overview net worth; they do not change spending, income, the spending budget, or portfolio projections. Future FX changes are not forecast.
 
 This update adds the `assets` table through migration `0003_clean_sentinels.sql`. For a local Node setup, run `pnpm db:migrate` before starting the updated app. For Docker, run `docker compose up --build -d` so the migration service runs before the app and worker.
+
+### Paying debts through transactions
+
+When adding or editing an expense in Transactions, choose **Debt payment (optional)** and select an ongoing debt. The spending category becomes **Debt** automatically. Its amount reduces the debt's remaining total immediately; months left are the remaining total divided by the monthly payment, rounded up. Partial payments reduce the balance and progress bar even when they do not cover a full installment. Multiple payments in the same month are supported.
+
+Editing, moving, unlinking, or deleting a payment recalculates the affected debts from the saved transactions. Fully paid debts remain selectable when editing their existing payments. Payments must use the debt's currency, be dated from its tracking start through today, and not exceed its remaining balance. The personal/family flag affects the personal budget as before, but both kinds reduce a linked debt. Re-importing a linked CSV transaction preserves its edited amount, currency, type, debt link, and category.
+
+Migration `0004_lying_whizzer.sql` adds debt links and the Debt category. It preserves the old calendar-based progress as **Opening progress** at upgrade time. After that, time passing alone never reduces a balance; only linked payments do. Transactions before the tracking start cannot be linked because earlier progress is already included. The payoff date is an estimate assuming continued monthly payments. The existing fixed-payment total includes scheduled interest; this feature does not calculate lender-specific early-repayment interest savings or fees. Editing debt terms keeps payment history; deleting a debt retains its spending transactions and removes their link.
+
+Run `pnpm db:migrate` for a local Node setup, or `docker compose up --build -d` to update Docker and run the migration before the app starts.

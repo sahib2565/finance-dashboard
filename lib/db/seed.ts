@@ -20,6 +20,7 @@ const DEFAULT_CATEGORIES = [
   { name: 'Health', color: '#D49A8A', icon: 'heart-pulse' },
   { name: 'Travel', color: '#60A5FA', icon: 'plane' },
   { name: 'Taxes', color: '#BFA05A', icon: 'landmark' },
+  { name: 'Debt', color: '#C68A5E', icon: 'landmark' },
   { name: 'Fees & Charges', color: '#F87171', icon: 'receipt' },
   { name: 'Transfers', color: '#A1A1AA', icon: 'arrow-left-right' },
   { name: 'Uncategorized', color: '#71717A', icon: 'circle-help' },

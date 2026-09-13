@@ -12,6 +12,7 @@ import { and, eq, inArray, isNull, asc } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import { categorizationRules, transactions } from '@/lib/db/schema';
 import type { RuleInput } from '@/lib/types';
+import { DebtPaymentError, lockDebtLedger } from './debt-ledger';
 
 export type MatchType = 'contains' | 'equals' | 'regex';
 export type AmountSign = 'any' | 'debit' | 'credit';
@@ -113,7 +114,7 @@ export async function applyRulesToTransactions(ids: string[]): Promise<number> {
       await db
         .update(transactions)
         .set({ categoryId })
-        .where(eq(transactions.id, row.id));
+        .where(and(eq(transactions.id, row.id), eq(transactions.categoryLocked, false), isNull(transactions.debtId)));
       count++;
     }
   }
@@ -144,7 +145,7 @@ export async function applyRulesToUncategorized(): Promise<number> {
       await db
         .update(transactions)
         .set({ categoryId })
-        .where(eq(transactions.id, row.id));
+        .where(and(eq(transactions.id, row.id), eq(transactions.categoryLocked, false), isNull(transactions.debtId)));
       count++;
     }
   }
@@ -159,10 +160,12 @@ export async function setTransactionCategory(
   id: string,
   categoryId: string | null,
 ): Promise<void> {
-  await db
-    .update(transactions)
-    .set({ categoryId, categoryLocked: categoryId !== null })
-    .where(eq(transactions.id, id));
+  await db.transaction(async tx => {
+    await lockDebtLedger(tx);
+    const [row] = await tx.select({ debtId: transactions.debtId }).from(transactions).where(eq(transactions.id, id));
+    if (row?.debtId) throw new DebtPaymentError('Unlink the debt in the transaction editor before changing its category');
+    await tx.update(transactions).set({ categoryId, categoryLocked: categoryId !== null }).where(eq(transactions.id, id));
+  });
 }
 
 /**
@@ -212,7 +215,7 @@ export async function createRule(
       await db
         .update(transactions)
         .set({ categoryId: input.categoryId })
-        .where(eq(transactions.id, row.id));
+        .where(and(eq(transactions.id, row.id), eq(transactions.categoryLocked, false), isNull(transactions.debtId)));
       recategorized++;
     }
   }

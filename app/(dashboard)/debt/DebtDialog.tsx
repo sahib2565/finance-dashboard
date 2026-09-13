@@ -85,15 +85,15 @@ function DebtForm({
   const router = useRouter()
   const [isPending, startTransition] = React.useTransition()
   const isEdit = Boolean(debt)
+  const amountCurrency = debt?.currency ?? currency
 
   const [name, setName] = React.useState(debt?.name ?? "")
   const [monthlyPayment, setMonthlyPayment] = React.useState(
     debt ? String(debt.monthlyPaymentMinor / 100) : ""
   )
   const [taeg, setTaeg] = React.useState(debt ? String(debt.taeg) : "")
-  // "Months left" is always interpreted as of now, so editing shows the current remaining.
   const [monthsLeft, setMonthsLeft] = React.useState(
-    debt ? String(debt.monthsRemaining) : ""
+    debt ? String(debt.monthsTotal) : ""
   )
 
   const paymentMinor = toMinorClient(monthlyPayment)
@@ -111,7 +111,7 @@ function DebtForm({
       return
     }
     if (months <= 0) {
-      toast.error("Enter how many months are left")
+      toast.error(isEdit ? "Enter the total number of installments" : "Enter how many months are left")
       return
     }
     startTransition(async () => {
@@ -122,9 +122,8 @@ function DebtForm({
           monthlyPaymentMinor: paymentMinor,
           taeg: Number.parseFloat(taeg) || 0,
           monthsTotal: months,
-          // "Months left" is stated as of today → re-anchor the auto-advancing progress.
-          startDate: new Date().toISOString().slice(0, 10),
-          currency,
+          startDate: debt?.startDate ?? new Date().toISOString().slice(0, 10),
+          currency: amountCurrency,
         })
         toast.success(isEdit ? "Debt updated" : "Debt added")
         onDone()
@@ -154,8 +153,9 @@ function DebtForm({
       <DialogHeader>
         <DialogTitle>{isEdit ? "Edit debt" : "Add debt"}</DialogTitle>
         <DialogDescription>
-          Enter the monthly payment, TAEG, and months left — the total and payoff are computed for
-          you.
+          {isEdit
+            ? "Update the loan terms while keeping its start date and recorded payment history."
+            : "Enter the monthly payment, TAEG, and months left. Progress starts at zero today and advances when you link expense transactions."}
         </DialogDescription>
       </DialogHeader>
 
@@ -173,7 +173,7 @@ function DebtForm({
 
         <div className="grid grid-cols-2 gap-3">
           <div className="grid gap-2">
-            <Label htmlFor="debt-payment">Monthly payment ({currency})</Label>
+            <Label htmlFor="debt-payment">Monthly payment ({amountCurrency})</Label>
             <Input
               id="debt-payment"
               type="number"
@@ -201,7 +201,7 @@ function DebtForm({
         </div>
 
         <div className="grid gap-2">
-          <Label htmlFor="debt-months">Months left</Label>
+          <Label htmlFor="debt-months">{isEdit ? "Total installments" : "Months left"}</Label>
           <Input
             id="debt-months"
             type="number"
@@ -211,16 +211,22 @@ function DebtForm({
             value={monthsLeft}
             onChange={(e) => setMonthsLeft(e.target.value)}
             placeholder="24"
+            aria-describedby={isEdit ? "debt-months-help" : undefined}
           />
+          {isEdit && (
+            <p id="debt-months-help" className="text-xs text-muted-foreground">
+              Includes installments already paid. Changing this updates the total amount owed.
+            </p>
+          )}
         </div>
 
         {totalPreview > 0 && (
           <p className="rounded-md border border-border bg-secondary/40 px-3 py-2 text-sm text-muted-foreground">
-            Total to pay:{" "}
+            {isEdit ? "Total loan amount: " : "Total to pay: "}
             <span className="font-medium tabular text-foreground">
-              {fmtClient(totalPreview, currency)}
+              {fmtClient(totalPreview, amountCurrency)}
             </span>{" "}
-            over {months} {months === 1 ? "month" : "months"}.
+            across {months} {months === 1 ? "installment" : "installments"}.
           </p>
         )}
 

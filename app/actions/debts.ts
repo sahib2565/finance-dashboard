@@ -8,15 +8,23 @@ import {
   upsertDebt as upsertDebtImpl,
 } from '@/lib/server/debt';
 import type { DebtInput, DebtView } from '@/lib/types';
+import { revalidatePath } from 'next/cache';
+import { requireSession } from '@/lib/server/session';
 
 export async function listDebts(): Promise<DebtView[]> {
+  await requireSession();
   return listDebtsImpl();
 }
 
 export async function upsertDebt(input: DebtInput): Promise<{ id: string }> {
-  return upsertDebtImpl(input);
+  await requireSession();
+  const result = await upsertDebtImpl(input);
+  for (const path of ['/debt', '/transactions', '/']) revalidatePath(path);
+  return result;
 }
 
 export async function deleteDebt(id: string): Promise<void> {
-  return deleteDebtImpl(id);
+  await requireSession();
+  await deleteDebtImpl(id);
+  for (const path of ['/debt', '/transactions', '/']) revalidatePath(path);
 }

@@ -388,3 +388,12 @@ being built in parallel by subagents; frontend pages come next.
 - ☑ Estimate appreciation/depreciation from a valuation date; preserve native currency and entered value; include converted estimates in net worth.
 - ☑ Verify 137 unit tests, lint, typecheck and production build. Migrations applied twice successfully to a disposable PostgreSQL database; persistence, editing, invalid input, deletion and net-worth integration verified.
 - ☑ Production browser verified add/edit, depreciation/growth estimates, deletion confirmation, sidebar navigation, and Overview net-worth updates.
+
+## Transaction-linked debt payments
+
+- ☑ Add optional debt selector to transaction create/edit and force Debt expense category.
+- ☑ Derive remaining balance, installment count and completion from opening progress plus linked payments; preserve history on debt edits.
+- ☑ Add migration preserving existing calendar-based progress and a nullable indexed debt foreign key (deleting a debt detaches its transactions).
+- ☑ Atomic payment edits, moves, unlinking and deletion; prevent overpayment, future/pre-tracking dates and currency mismatches; preserve linked CSV payment corrections on re-import.
+- ☑ Verify 144 unit tests, lint and typecheck; disposable database checks cover migration replay, payment lifecycle, category/spending integration and concurrent overpayment prevention.
+- ☑ Production build passed. Browser verified selecting a loan forces Debt expense category, a €300 payment reduces €3,600/12 installments to €3,300/11 installments, and Spending shows €300 under Debt.

@@ -79,6 +79,7 @@ export const transactions = pgTable(
     categoryLocked: boolean('category_locked').notNull().default(false),
     // false = a family member's transaction (excluded from the personal budget).
     isPersonal: boolean('is_personal').notNull().default(true),
+    debtId: uuid('debt_id').references((): AnyPgColumn => debts.id, { onDelete: 'set null' }),
     account: text('account'),
     dedupeKey: text('dedupe_key').notNull(),
     sourceFile: text('source_file'),
@@ -88,6 +89,7 @@ export const transactions = pgTable(
     uniqueIndex('transactions_dedupe_key_uq').on(t.dedupeKey),
     index('transactions_txn_date_idx').on(t.txnDate),
     index('transactions_category_id_idx').on(t.categoryId),
+    index('transactions_debt_id_idx').on(t.debtId),
   ],
 );
 
@@ -149,8 +151,11 @@ export const debts = pgTable('debts', {
   monthlyPaymentMinor: bigint('monthly_payment_minor', { mode: 'number' }).notNull(),
   taeg: numeric('taeg', { precision: 6, scale: 3 }).notNull().default('0'),
   monthsTotal: integer('months_total').notNull(),
-  // Anchor for auto-advancing the completion bar (payments subtract as months pass).
+  // Original date of the tracked repayment plan; edits preserve its payment history.
   startDate: date('start_date').notNull(),
+  // Progress carried forward from the previous calendar-based estimate at upgrade.
+  openingPaidMinor: bigint('opening_paid_minor', { mode: 'number' }).notNull().default(0),
+  paymentTrackingStartDate: date('payment_tracking_start_date').notNull().default(sql`CURRENT_DATE`),
   currency: char('currency', { length: 3 }).notNull().default('EUR'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });

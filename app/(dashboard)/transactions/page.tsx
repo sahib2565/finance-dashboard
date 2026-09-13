@@ -2,7 +2,8 @@ import { ArrowLeftRight } from "lucide-react"
 
 import { listCategories, listTransactions } from "@/app/actions/transactions"
 import { getSettings } from "@/app/actions/settings"
-import type { CategoryView, PaginatedTransactions } from "@/lib/types"
+import { listDebts } from "@/app/actions/debts"
+import type { CategoryView, DebtView, PaginatedTransactions } from "@/lib/types"
 import { PageHeader } from "@/components/shell"
 import { SectionCard } from "@/components/ui/section-card"
 import { EmptyState } from "@/components/states"
@@ -31,6 +32,7 @@ export default async function TransactionsPage({
 
   let data = EMPTY
   let categories: CategoryView[] = []
+  let debts: DebtView[] = []
   let currency = "EUR"
 
   try {
@@ -56,6 +58,12 @@ export default async function TransactionsPage({
     categories = []
   }
 
+  try {
+    debts = await listDebts()
+  } catch {
+    debts = []
+  }
+
   const isEmpty = data.total === 0 && !search
 
   return (
@@ -71,13 +79,14 @@ export default async function TransactionsPage({
           icon={ArrowLeftRight}
           title="No transactions yet"
           description="Import a CSV of your transactions, or add one manually."
-          action={<TransactionDialog categories={categories} currency={currency} />}
+          action={<TransactionDialog categories={categories} debts={debts} currency={currency} />}
         />
       ) : (
         <SectionCard noBodyPadding contentClassName="p-4 sm:p-5">
           <TransactionsTable
             rows={data.rows}
             categories={categories}
+            debts={debts}
             total={data.total}
             page={data.page}
             pageSize={data.pageSize}

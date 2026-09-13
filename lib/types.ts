@@ -143,16 +143,19 @@ export interface DebtView {
   monthlyPaymentMinor: number;
   taeg: number; // effective annual rate %, e.g. 8.25
   monthsTotal: number; // installments tracked (the "months left" entered at creation)
-  monthsPaid: number; // auto-advanced from startDate
+  monthsPaid: number; // whole installments covered by opening progress + linked payments
   monthsRemaining: number;
   totalSumMinor: number; // monthlyPayment × monthsTotal
-  paidMinor: number; // monthlyPayment × monthsPaid
+  paidMinor: number; // opening progress + linked transaction amounts (includes partial payments)
+  openingPaidMinor: number;
+  linkedPaidMinor: number;
+  paymentTrackingStartDate: string;
   remainingMinor: number; // totalSum − paid
   completionPct: number; // 0..1
   principalMinor: number; // present value via TAEG
   totalInterestMinor: number; // totalSum − principal
   startDate: string; // ISO date
-  payoffDate: string | null; // startDate + monthsTotal
+  payoffDate: string | null; // estimated from months remaining, assuming continued monthly payments
   currency: string;
 }
 export interface DebtInput {
@@ -232,6 +235,8 @@ export interface TransactionView {
   categoryColor: string | null;
   categoryLocked: boolean;
   isPersonal: boolean;
+  debtId: string | null;
+  debtName: string | null;
 }
 export interface PaginatedTransactions {
   rows: TransactionView[];
@@ -246,6 +251,7 @@ export interface TransactionInput {
   amountMinor: number; // positive magnitude; direction carried by `type`
   type: TxnType;
   categoryId?: string | null;
+  debtId?: string | null;
   account?: string | null;
   isPersonal: boolean;
   currency?: string;

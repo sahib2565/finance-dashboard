@@ -15,6 +15,7 @@ import { DebtDialog } from "./DebtDialog"
 export const dynamic = "force-dynamic"
 
 function payoffLabel(debt: DebtView): string {
+  if (debt.remainingMinor <= 0) return "Paid off"
   if (!debt.payoffDate) return "—"
   const d = new Date(debt.payoffDate)
   if (Number.isNaN(d.getTime())) return "—"
@@ -40,7 +41,7 @@ export default async function DebtPage() {
 
   const fmt = (minor: number) => formatCurrency(minor, currency)
   const totalRemaining = debts.reduce((s, d) => s + d.remainingMinor, 0)
-  const totalMonthly = debts.reduce((s, d) => s + d.monthlyPaymentMinor, 0)
+  const totalMonthly = debts.reduce((s, d) => s + (d.remainingMinor > 0 ? d.monthlyPaymentMinor : 0), 0)
   const totalInterest = debts.reduce((s, d) => s + d.totalInterestMinor, 0)
 
   return (
@@ -48,7 +49,7 @@ export default async function DebtPage() {
       <PageHeader
         eyebrow="Liabilities"
         title="Debt"
-        description="Each loan by monthly payment, TAEG, and months left — completion advances automatically as months pass."
+        description="Track each loan through recorded debt payments. Progress advances when you link expense transactions, including partial payments."
         actions={<DebtDialog currency={currency} />}
       />
 
@@ -70,6 +71,7 @@ export default async function DebtPage() {
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {debts.map((debt) => {
               const pct = Math.round(debt.completionPct * 100)
+              const fmt = (minor: number) => formatCurrency(minor, debt.currency)
               return (
                 <SectionCard
                   key={debt.id}
@@ -93,7 +95,7 @@ export default async function DebtPage() {
                     <div className="space-y-2">
                       <div className="flex items-baseline justify-between gap-2">
                         <span className="text-xs text-muted-foreground">
-                          {debt.monthsPaid} of {debt.monthsTotal} payments
+                          {debt.monthsPaid} of {debt.monthsTotal} installments covered
                         </span>
                         <span className="text-sm font-medium tabular text-foreground">
                           {pct}% paid
@@ -132,10 +134,26 @@ export default async function DebtPage() {
                         <dd className="tabular text-foreground">{debt.monthsRemaining}</dd>
                       </div>
                       <div>
-                        <dt className="text-xs text-muted-foreground">Payoff</dt>
+                        <dt className="text-xs text-muted-foreground">Estimated payoff</dt>
                         <dd className="text-foreground">{payoffLabel(debt)}</dd>
                       </div>
+                      <div>
+                        <dt className="text-xs text-muted-foreground">Recorded linked payments</dt>
+                        <dd className="tabular text-foreground">{fmt(debt.linkedPaidMinor)}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-muted-foreground">Opening progress</dt>
+                        <dd className="tabular text-foreground">{fmt(debt.openingPaidMinor)}</dd>
+                      </div>
+                      <div className="col-span-2">
+                        <dt className="text-xs text-muted-foreground">Payment tracking starts</dt>
+                        <dd className="tabular text-foreground">{debt.paymentTrackingStartDate}</dd>
+                      </div>
                     </dl>
+                    <p className="text-xs text-muted-foreground">
+                      Opening progress preserves estimated payments from before transaction tracking began.
+                      {debt.remainingMinor > 0 && " Months left and estimated payoff assume continued monthly payments. Time passing alone does not reduce the balance."}
+                    </p>
                   </div>
                 </SectionCard>
               )
