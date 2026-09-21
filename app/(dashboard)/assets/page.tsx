@@ -17,7 +17,7 @@ function money(minor: number, currency: string) {
   return new Intl.NumberFormat("en-US", {
     style: "currency",
     currency,
-    currencyDisplay: "code",
+    currencyDisplay: currency === "EUR" ? "symbol" : "code",
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(minor / 100)
@@ -40,6 +40,7 @@ export default async function AssetsPage() {
       : "EUR") ||
     "EUR"
   const estimates = new Map(summary?.assets.map((asset) => [asset.id, asset]))
+  const currencyLabel = currency === "EUR" ? "€" : currency
   const amountClass =
     "min-w-0 break-words [overflow-wrap:anywhere] font-heading text-xl font-bold tracking-tight tabular sm:text-2xl"
   const statClass =
@@ -78,7 +79,7 @@ export default async function AssetsPage() {
           }
           footnote={
             summary
-              ? `As of ${summary.asOf.slice(0, 10)} · ${currency}`
+              ? `As of ${summary.asOf.slice(0, 10)} · ${currencyLabel}`
               : "Waiting for valuations"
           }
           className={statClass}
@@ -112,7 +113,7 @@ export default async function AssetsPage() {
           These estimates are included in your net worth.
         </p>
         <p>
-          Asset values below stay in their own currency. Totals use {currency}{" "}
+          Asset values below stay in their own currency. Totals use {currencyLabel}{" "}
           and daily FX rates.
           {summary?.fxAsOf
             ? ` FX reference date: ${summary.fxAsOf.slice(0, 10)}.`
@@ -146,7 +147,7 @@ export default async function AssetsPage() {
                 title={
                   <span className="[overflow-wrap:anywhere]">{asset.name}</span>
                 }
-                description={asset.currency}
+                description={asset.currency === "EUR" ? "€" : asset.currency}
                 action={
                   <AssetDialog
                     asset={asset}

@@ -213,7 +213,7 @@ function AssetForm({
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_8rem]">
             <div className="grid gap-2">
               <Label htmlFor={`${prefix}-value`}>
-                Stored value ({ownCurrency || "currency"})
+                Stored value ({ownCurrency === "EUR" ? "€" : ownCurrency || "currency"})
               </Label>
               <Input
                 id={`${prefix}-value`}
