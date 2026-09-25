@@ -9,6 +9,30 @@ export interface DateRange {
   to?: string; // ISO date
 }
 
+export interface ObjectiveInput {
+  id?: string;
+  name: string;
+  scope: 'yearly' | 'lifetime';
+  year: number | null;
+  targetMinor: number;
+}
+export interface ObjectiveView extends ObjectiveInput {
+  id: string;
+  currency: string;
+  completedAt: string | null;
+  completedNetWorthMinor: number | null;
+  currentNetWorthMinor: number | null;
+  remainingMinor: number | null;
+  progressPct: number | null;
+  status: 'active' | 'completed' | 'upcoming' | 'expired';
+}
+export interface ObjectiveSectionData {
+  objectives: ObjectiveView[];
+  currentYear: number;
+  currency: string;
+  valuationAvailable: boolean;
+}
+
 // ---- CSV import ----
 export type ColumnMapping = Record<string, string>; // canonicalKey -> csvHeader
 export interface ImportError {

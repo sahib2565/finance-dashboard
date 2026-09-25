@@ -9,7 +9,7 @@ files you control. Dark-first UI inspired by the premium-minimal feel of Umbrel.
 
 ## Features
 
-- **Overview** — net worth, monthly spend, portfolio value, total debt, with trends.
+- **Overview** — net worth, monthly spend, portfolio value, total debt, trends, and yearly/lifetime net-worth objectives.
 - **Spending** — spend by category, trend over time, top merchants, rule-based auto-categorization.
 - **Portfolio** — holdings valued against near-realtime prices, gain/loss, allocation, on-demand refresh.
 - **Debt** — balances, APR, amortization, projected payoff.
@@ -144,3 +144,11 @@ Editing, moving, unlinking, or deleting a payment recalculates the affected debt
 Migration `0004_lying_whizzer.sql` adds debt links and the Debt category. It preserves the old calendar-based progress as **Opening progress** at upgrade time. After that, time passing alone never reduces a balance; only linked payments do. Transactions before the tracking start cannot be linked because earlier progress is already included. The payoff date is an estimate assuming continued monthly payments. The existing fixed-payment total includes scheduled interest; this feature does not calculate lender-specific early-repayment interest savings or fees. Editing debt terms keeps payment history; deleting a debt retains its spending transactions and removes their link.
 
 Run `pnpm db:migrate` for a local Node setup, or `docker compose up --build -d` to update Docker and run the migration before the app starts.
+
+### Net-worth objectives
+
+Overview includes **Yearly**, **Lifetime**, and **Completed goals**. Use Add goal to choose a name, target amount, and either a calendar year or no deadline. Progress uses the same net worth shown on Overview, with the amount remaining. A yearly goal is an absolute net-worth target, not the amount to save during that year.
+
+Completion is recorded when Overview observes net worth at or above the target. Yearly completion is recorded only during the selected UTC calendar year; historical achievements are not inferred from today's balance. Once completed, the date and observed net worth remain saved even after a decline. Completed targets can be renamed or deleted; create a new goal to change their amount, scope, or year. Open goals can be edited. Targets retain their original currency when Settings changes, using reference FX for current progress.
+
+Apply migration `0005_equal_oracle.sql` with `pnpm db:migrate`, or rebuild/start the Docker stack (its migrate service applies it automatically).

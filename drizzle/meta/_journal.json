@@ -36,6 +36,13 @@
       "when": 1789259587673,
       "tag": "0004_lying_whizzer",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1790307408661,
+      "tag": "0005_equal_oracle",
+      "breakpoints": true
     }
   ]
 }

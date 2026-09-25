@@ -220,6 +220,25 @@ export const assets = pgTable('assets', {
   check('assets_rate_range', sql`${t.annualChangePct} >= -100 AND ${t.annualChangePct} <= 1000`),
 ]);
 
+export const netWorthObjectives = pgTable('net_worth_objectives', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  name: text('name').notNull(),
+  scope: text('scope', { enum: ['yearly', 'lifetime'] }).notNull(),
+  year: integer('year'),
+  targetMinor: bigint('target_minor', { mode: 'number' }).notNull(),
+  currency: char('currency', { length: 3 }).notNull(),
+  completedAt: timestamp('completed_at', { withTimezone: true }),
+  completedNetWorthMinor: bigint('completed_net_worth_minor', { mode: 'number' }),
+  // Prevent an in-flight valuation from completing a goal whose target was edited.
+  version: integer('version').notNull().default(0),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  check('objectives_target_range', sql`${t.targetMinor} > 0 AND ${t.targetMinor} <= 100000000000000`),
+  check('objectives_scope_year', sql`(${t.scope} = 'lifetime' AND ${t.year} IS NULL) OR (${t.scope} = 'yearly' AND ${t.year} IS NOT NULL AND ${t.year} BETWEEN 2000 AND 9999)`),
+  check('objectives_completion_pair', sql`(${t.completedAt} IS NULL AND ${t.completedNetWorthMinor} IS NULL) OR (${t.completedAt} IS NOT NULL AND ${t.completedNetWorthMinor} IS NOT NULL AND ${t.completedNetWorthMinor} >= ${t.targetMinor})`),
+]);
+
 // ---------------------------------------------------------------------------
 // Relations (used by the drizzle query API; ignored by migration generation)
 // ---------------------------------------------------------------------------

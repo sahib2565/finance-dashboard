@@ -397,3 +397,11 @@ being built in parallel by subagents; frontend pages come next.
 - ☑ Atomic payment edits, moves, unlinking and deletion; prevent overpayment, future/pre-tracking dates and currency mismatches; preserve linked CSV payment corrections on re-import.
 - ☑ Verify 144 unit tests, lint and typecheck; disposable database checks cover migration replay, payment lifecycle, category/spending integration and concurrent overpayment prevention.
 - ☑ Production build passed. Browser verified selecting a loan forces Debt expense category, a €300 payment reduces €3,600/12 installments to €3,300/11 installments, and Spending shows €300 under Debt.
+
+## Overview net-worth objectives
+
+- ☑ Add yearly/lifetime goals with name, absolute target and optional calendar year; show progress, remaining amount and a completed-goals list on Overview.
+- ☑ Authenticated add/edit/delete forms with confirmed deletion, validation, pending protection and immutable completed targets.
+- ☑ Add additive migration with completion evidence, original currency and optimistic concurrency guard; retain completed milestones after market declines.
+- ☑ Verify 152 unit tests, lint, typecheck and production build. Replay migrations and test CRUD, concurrent completion, real Overview integration, calendar eligibility, currency changes and FX failure against isolated PostgreSQL.
+- ☑ Production browser verified yearly/lifetime creation, live progress, target edits and automatic completion records; visual layout checked. Existing financial data remained untouched.

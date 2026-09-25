@@ -2,7 +2,10 @@ import { ArrowLeftRight, Receipt, Wallet } from "lucide-react"
 
 import { getOverview, getTopMerchants } from "@/app/actions/analytics"
 import { getSettings } from "@/app/actions/settings"
-import type { MerchantSpend, OverviewSummary } from "@/lib/types"
+import type { MerchantSpend, OverviewSummary, ObjectiveSectionData } from "@/lib/types"
+import { getObjectiveSection } from "@/lib/server/objectives"
+import { requireSession } from "@/lib/server/session"
+import { ObjectivesSection } from "./objectives/ObjectivesSection"
 import { formatCurrency, formatPercent, fromMinor } from "@/lib/money"
 import { PageHeader } from "@/components/shell"
 import { SectionCard } from "@/components/ui/section-card"
@@ -36,6 +39,7 @@ function monthLabel(iso: string): string {
 }
 
 export default async function OverviewPage() {
+  await requireSession()
   let overview = ZERO_OVERVIEW
   let merchants: MerchantSpend[] = []
   let currency = "EUR"
@@ -110,6 +114,13 @@ export default async function OverviewPage() {
     overview.totalDebtMinor === 0 &&
     series.length === 0 &&
     merchants.length === 0
+
+  let objectives: ObjectiveSectionData | null = null
+  try {
+    objectives = await getObjectiveSection(loadError ? null : overview, currency)
+  } catch {
+    // Goals remain independently manageable if their data or net-worth valuation fails.
+  }
 
   return (
     <div className="space-y-8">
@@ -210,6 +221,7 @@ export default async function OverviewPage() {
           </SectionCard>
         </>
       )}
+      <ObjectivesSection data={objectives} baseCurrency={currency} currentYear={new Date().getUTCFullYear()} />
     </div>
   )
 }
