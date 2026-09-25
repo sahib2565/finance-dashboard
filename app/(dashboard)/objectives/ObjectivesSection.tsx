@@ -166,6 +166,12 @@ function ObjectiveCard({
     expired: "Expired",
     completed: "Completed",
   }[goal.status];
+  const statusClassName = {
+    active: "bg-green-100 text-green-800 dark:bg-green-500/20 dark:text-green-300",
+    upcoming: "bg-purple-100 text-purple-800 dark:bg-purple-500/20 dark:text-purple-300",
+    expired: "bg-muted text-muted-foreground",
+    completed: "bg-muted text-muted-foreground",
+  }[goal.status];
   const completionDate = goal.completedAt ? new Date(goal.completedAt) : null;
   const dateLabel =
     completionDate && Number.isFinite(completionDate.getTime())
@@ -203,7 +209,7 @@ function ObjectiveCard({
         </p>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-muted-foreground">
+        <span className={`inline-flex items-center gap-1 rounded-md px-2 py-1 ${statusClassName}`}>
           {completed && (
             <Check className="size-3 text-primary" aria-hidden="true" />
           )}
