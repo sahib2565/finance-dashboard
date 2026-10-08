@@ -9,7 +9,10 @@ export interface DateRange {
   to?: string; // ISO date
 }
 
+export type ObjectiveMetric = 'netWorth' | 'portfolio' | 'cash' | 'debt';
+
 export interface ObjectiveInput {
+  metric: ObjectiveMetric;
   id?: string;
   name: string;
   scope: 'yearly' | 'lifetime';
@@ -20,8 +23,9 @@ export interface ObjectiveView extends ObjectiveInput {
   id: string;
   currency: string;
   completedAt: string | null;
-  completedNetWorthMinor: number | null;
-  currentNetWorthMinor: number | null;
+  completedValueMinor: number | null;
+  startingValueMinor: number | null;
+  currentValueMinor: number | null;
   remainingMinor: number | null;
   progressPct: number | null;
   status: 'active' | 'completed' | 'upcoming' | 'expired';

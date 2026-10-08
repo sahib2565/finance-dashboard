@@ -2,6 +2,7 @@ import { Check, Info, Target } from "lucide-react";
 
 import type { ObjectiveSectionData, ObjectiveView } from "@/lib/types";
 import { formatCurrency } from "@/lib/money";
+import { OBJECTIVE_LABELS } from "@/lib/objectives";
 import { Progress } from "@/components/ui/progress";
 import { SectionCard } from "@/components/ui/section-card";
 import { ObjectiveDialog } from "./ObjectiveDialog";
@@ -21,6 +22,11 @@ export function ObjectivesSection({
   const currency = data?.currency ?? baseCurrency;
   const completed =
     data?.objectives.filter((goal) => goal.status === "completed") ?? [];
+  const hasUnavailableValues = data?.objectives.some(
+    (goal) =>
+      (goal.status === "active" || goal.status === "upcoming") &&
+      goal.currentValueMinor == null,
+  );
 
   return (
     <section aria-labelledby="objectives-heading" className="min-w-0 space-y-4">
@@ -34,7 +40,7 @@ export function ObjectivesSection({
             Objectives
           </h2>
           <p className="text-sm text-muted-foreground">
-            Your yearly milestones and lifetime net-worth goals.
+            Your yearly milestones and lifetime financial goals.
           </p>
         </div>
         <ObjectiveDialog baseCurrency={currency} currentYear={year} />
@@ -50,11 +56,11 @@ export function ObjectivesSection({
         </p>
       ) : (
         <>
-          {!data.valuationAvailable && (
+          {hasUnavailableValues && (
             <p className="flex items-start gap-2 rounded-lg border border-border bg-muted/30 p-3 text-sm text-muted-foreground">
               <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-              Current net-worth progress is unavailable. Your saved goals and
-              completion records are still available to manage.
+              Current values are unavailable for some goals. Your saved goals
+              and completion records are still available to manage.
             </p>
           )}
           <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
@@ -68,8 +74,8 @@ export function ObjectivesSection({
                   title={scope === "yearly" ? "Yearly" : "Lifetime"}
                   description={
                     scope === "yearly"
-                      ? "Absolute net-worth targets for a selected calendar year."
-                      : "Net-worth targets with no deadline."
+                      ? "Balance targets for a selected calendar year."
+                      : "Financial targets with no deadline."
                   }
                   className="min-w-0"
                   contentClassName="space-y-4"
@@ -93,7 +99,6 @@ export function ObjectivesSection({
                           goal={goal}
                           baseCurrency={currency}
                           currentYear={year}
-                          valuationAvailable={data.valuationAvailable}
                         />
                       ))}
                     </ul>
@@ -119,7 +124,6 @@ export function ObjectivesSection({
                       goal={goal}
                       baseCurrency={currency}
                       currentYear={year}
-                      valuationAvailable={data.valuationAvailable}
                     />
                   ))}
                 </ul>
@@ -129,8 +133,10 @@ export function ObjectivesSection({
         </>
       )}
       <p className="text-xs leading-relaxed text-muted-foreground">
-        Completion is recorded when you check Overview with an available
-        valuation at or above the target. Yearly goals must be checked during
+        Completion is recorded when you check Overview with an available value:
+        total debt at or below its target, or net worth, portfolio or cash at or
+        above its target. Debt progress uses the starting balance saved at the
+        first eligible Overview observation. Yearly goals must be checked during
         their selected calendar year. Completion is not inferred retroactively;
         an ended year without a recorded completion is marked expired.
       </p>
@@ -142,16 +148,16 @@ function ObjectiveCard({
   goal,
   baseCurrency,
   currentYear,
-  valuationAvailable,
 }: {
   goal: ObjectiveView;
   baseCurrency: string;
   currentYear: number;
-  valuationAvailable: boolean;
 }) {
   const completed = goal.status === "completed";
   const expired = goal.status === "expired";
-  const showCurrent = valuationAvailable && !expired && !completed;
+  const isDebt = goal.metric === "debt";
+  const metricLabel = OBJECTIVE_LABELS[goal.metric];
+  const showCurrent = !expired && !completed;
   const progress = completed
     ? 100
     : showCurrent &&
@@ -167,8 +173,10 @@ function ObjectiveCard({
     completed: "Completed",
   }[goal.status];
   const statusClassName = {
-    active: "bg-green-100 text-green-800 dark:bg-green-500/20 dark:text-green-300",
-    upcoming: "bg-purple-100 text-purple-800 dark:bg-purple-500/20 dark:text-purple-300",
+    active:
+      "bg-green-100 text-green-800 dark:bg-green-500/20 dark:text-green-300",
+    upcoming:
+      "bg-purple-100 text-purple-800 dark:bg-purple-500/20 dark:text-purple-300",
     expired: "bg-muted text-muted-foreground",
     completed: "bg-muted text-muted-foreground",
   }[goal.status];
@@ -203,13 +211,31 @@ function ObjectiveCard({
         />
       </div>
       <div className="space-y-1">
-        <p className="text-xs text-muted-foreground">Net-worth target</p>
+        <p className="text-xs text-muted-foreground">
+          {isDebt ? "Remaining total debt target" : `${metricLabel} target`}
+        </p>
         <p className="font-heading text-xl font-semibold tabular-nums [overflow-wrap:anywhere] sm:text-2xl">
           {amount(goal.targetMinor)}
         </p>
+        <p className="text-xs text-muted-foreground">
+          {isDebt
+            ? "Reach this balance or lower."
+            : "Reach this balance or higher."}
+        </p>
       </div>
+      {isDebt && goal.startingValueMinor != null && (
+        <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+          Starting debt balance:{" "}
+          <span className="tabular-nums">
+            {amount(goal.startingValueMinor)}
+          </span>{" "}
+          · Saved at the first eligible Overview observation.
+        </p>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <span className={`inline-flex items-center gap-1 rounded-md px-2 py-1 ${statusClassName}`}>
+        <span
+          className={`inline-flex items-center gap-1 rounded-md px-2 py-1 ${statusClassName}`}
+        >
           {completed && (
             <Check className="size-3 text-primary" aria-hidden="true" />
           )}
@@ -227,7 +253,7 @@ function ObjectiveCard({
       {progress != null && (
         <Progress
           value={progress}
-          aria-label={`${goal.name}: net-worth target progress`}
+          aria-label={`${goal.name}: ${isDebt ? "debt repayment" : `${metricLabel.toLowerCase()} target`} progress`}
         />
       )}
       {completed ? (
@@ -241,10 +267,10 @@ function ObjectiveCard({
             )}
           </p>
           <p className="[overflow-wrap:anywhere]">
-            Net worth reached:{" "}
+            {isDebt ? "Total debt at completion" : `${metricLabel} reached`}:{" "}
             <span className="font-medium tabular-nums text-foreground">
-              {goal.completedNetWorthMinor != null
-                ? amount(goal.completedNetWorthMinor)
+              {goal.completedValueMinor != null
+                ? amount(goal.completedValueMinor)
                 : "Unavailable"}
             </span>
           </p>
@@ -256,27 +282,42 @@ function ObjectiveCard({
         </p>
       ) : (
         <div className="space-y-1 text-xs text-muted-foreground">
-          {showCurrent && goal.currentNetWorthMinor != null && (
+          {showCurrent && goal.currentValueMinor != null && (
             <p className="[overflow-wrap:anywhere]">
-              Current net worth:{" "}
+              {isDebt
+                ? "Current total debt"
+                : `Current ${metricLabel.toLowerCase()}`}
+              :{" "}
               <span className="tabular-nums">
-                {amount(goal.currentNetWorthMinor)}
+                {amount(goal.currentValueMinor)}
               </span>
             </p>
           )}
           {showCurrent && goal.remainingMinor != null && (
             <p className="[overflow-wrap:anywhere]">
-              Remaining:{" "}
+              {isDebt
+                ? "Amount still to repay to reach target"
+                : "Remaining to target"}
+              :{" "}
               <span className="font-medium tabular-nums text-foreground">
                 {amount(Math.max(0, goal.remainingMinor))}
               </span>
             </p>
           )}
-          {progress == null && <p>Progress unavailable.</p>}
+          {goal.currentValueMinor == null && (
+            <p>Current {metricLabel.toLowerCase()} unavailable.</p>
+          )}
+          {progress == null && (
+            <p>
+              {isDebt && goal.startingValueMinor == null
+                ? "Repayment progress starts when a starting debt balance is saved at the first eligible Overview observation."
+                : "Progress unavailable."}
+            </p>
+          )}
           {goal.status === "upcoming" && (
             <p>
               Completion tracking starts in {goal.year}. Any progress shown uses
-              today’s net worth.
+              today’s {metricLabel.toLowerCase()}.
             </p>
           )}
         </div>

@@ -7,6 +7,8 @@ import { toast } from "sonner";
 
 import { deleteObjective, upsertObjective } from "@/app/actions/objectives";
 import type { ObjectiveInput, ObjectiveView } from "@/lib/types";
+import { OBJECTIVE_LABELS } from "@/lib/objectives";
+import { formatCurrency } from "@/lib/money";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -106,6 +108,9 @@ function ObjectiveForm({
   const [confirmDelete, setConfirmDelete] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [name, setName] = React.useState(objective?.name ?? "");
+  const [metric, setMetric] = React.useState<ObjectiveInput["metric"]>(
+    objective?.metric ?? "netWorth",
+  );
   const [scope, setScope] = React.useState<ObjectiveInput["scope"]>(
     objective?.scope ?? defaultScope,
   );
@@ -118,6 +123,8 @@ function ObjectiveForm({
   const currency = objective?.currency ?? baseCurrency;
   const completed =
     objective?.status === "completed" || objective?.completedAt != null;
+  const isDebt = metric === "debt";
+  const metricLabel = OBJECTIVE_LABELS[metric];
 
   function mutate(kind: "save" | "delete", input?: ObjectiveInput) {
     if (busyRef.current) return;
@@ -170,6 +177,7 @@ function ObjectiveForm({
           ? Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"))
           : NaN;
     const selectedScope = completed && objective ? objective.scope : scope;
+    const selectedMetric = completed && objective ? objective.metric : metric;
     const selectedYear =
       completed && objective
         ? objective.year
@@ -181,11 +189,13 @@ function ObjectiveForm({
       message = "Enter a name of 1–120 characters.";
     else if (
       !Number.isSafeInteger(targetMinor) ||
-      targetMinor <= 0 ||
+      (selectedMetric === "debt" ? targetMinor < 0 : targetMinor <= 0) ||
       targetMinor > 100000000000000
     )
       message =
-        "Enter a positive target up to 1,000,000,000,000 with at most two decimal places.";
+        selectedMetric === "debt"
+          ? "Enter a debt target from zero to 1,000,000,000,000 with at most two decimal places."
+          : "Enter a positive target up to 1,000,000,000,000 with at most two decimal places.";
     else if (
       selectedScope === "yearly" &&
       (selectedYear == null ||
@@ -201,6 +211,7 @@ function ObjectiveForm({
     mutate("save", {
       id: objective?.id,
       name: name.trim(),
+      metric: selectedMetric,
       scope: selectedScope,
       year: selectedYear,
       targetMinor,
@@ -210,12 +221,13 @@ function ObjectiveForm({
   return (
     <>
       <DialogHeader>
-        <DialogTitle>
-          {objective ? "Manage goal" : "Add net-worth goal"}
-        </DialogTitle>
+        <DialogTitle>{objective ? "Manage goal" : "Add goal"}</DialogTitle>
         <DialogDescription>
-          Yearly goals are absolute net-worth targets for a selected calendar
-          year, not amounts to save that year. Lifetime goals have no deadline.
+          {isDebt
+            ? "Set a target for remaining total debt, including zero to become debt-free."
+            : `Set an absolute ${metricLabel.toLowerCase()} target, not an amount to save.`}{" "}
+          Yearly goals apply to a selected calendar year. Lifetime goals have no
+          deadline.
         </DialogDescription>
       </DialogHeader>
       <form onSubmit={onSubmit} className="grid gap-4" aria-busy={isPending}>
@@ -232,7 +244,9 @@ function ObjectiveForm({
               maxLength={120}
               value={name}
               onChange={(event) => setName(event.target.value)}
-              placeholder="e.g. First €100,000"
+              placeholder={
+                isDebt ? "e.g. Become debt-free" : "e.g. Reach my first 100,000"
+              }
               autoFocus
             />
           </div>
@@ -241,9 +255,9 @@ function ObjectiveForm({
               id={`${prefix}-locked`}
               className="rounded-lg border border-border bg-muted/40 p-3 text-sm text-muted-foreground"
             >
-              This goal is completed. You can rename it, but its target, scope
-              and year are locked. Create another goal to set a different
-              target.
+              This goal is completed. You can rename it, but its goal type,
+              target, scope and year are locked. Create another goal to set a
+              different target.
             </p>
           )}
           <fieldset
@@ -251,6 +265,38 @@ function ObjectiveForm({
             aria-describedby={completed ? `${prefix}-locked` : undefined}
             className="grid min-w-0 gap-4 disabled:opacity-60"
           >
+            <div className="grid gap-2">
+              <Label htmlFor={`${prefix}-metric`}>Goal type</Label>
+              <Select
+                name="metric"
+                value={metric}
+                disabled={completed || isPending || confirmDelete}
+                onValueChange={(value) => {
+                  if (
+                    value === "netWorth" ||
+                    value === "portfolio" ||
+                    value === "cash" ||
+                    value === "debt"
+                  ) {
+                    setMetric(value);
+                    setError(null);
+                  }
+                }}
+              >
+                <SelectTrigger id={`${prefix}-metric`} className="w-full">
+                  <SelectValue>{metricLabel}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {(["netWorth", "portfolio", "cash", "debt"] as const).map(
+                    (value) => (
+                      <SelectItem key={value} value={value}>
+                        {OBJECTIVE_LABELS[value]}
+                      </SelectItem>
+                    ),
+                  )}
+                </SelectContent>
+              </Select>
+            </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="grid gap-2">
                 <Label htmlFor={`${prefix}-scope`}>Scope</Label>
@@ -293,7 +339,10 @@ function ObjectiveForm({
             </div>
             <div className="grid gap-2">
               <Label htmlFor={`${prefix}-target`}>
-                Net-worth target ({currency === "EUR" ? "€" : currency})
+                {isDebt
+                  ? "Remaining total debt target"
+                  : `${metricLabel} target`}{" "}
+                ({currency === "EUR" ? "€" : currency})
               </Label>
               <Input
                 id={`${prefix}-target`}
@@ -301,13 +350,13 @@ function ObjectiveForm({
                 type="number"
                 inputMode="decimal"
                 required
-                min="0.01"
+                min={isDebt ? "0" : "0.01"}
                 max="1000000000000"
                 step="0.01"
                 value={target}
                 onChange={(event) => setTarget(event.target.value)}
-                placeholder="100000.00"
-                aria-describedby={`${prefix}-currency`}
+                placeholder={isDebt ? "0.00" : "100000.00"}
+                aria-describedby={`${prefix}-currency ${prefix}-completion${isDebt ? ` ${prefix}-starting-balance` : ""}`}
               />
             </div>
           </fieldset>
@@ -319,11 +368,34 @@ function ObjectiveForm({
               ? `This goal keeps its original currency (${currency === "EUR" ? "€ · EUR" : currency}).`
               : `New goals are stored in your base currency (${currency === "EUR" ? "€ · EUR" : currency}).`}
           </p>
-          <p className="text-xs text-muted-foreground">
+          {isDebt && (
+            <p
+              id={`${prefix}-starting-balance`}
+              className="text-xs text-muted-foreground"
+            >
+              Debt progress measures repayment from the starting balance saved
+              automatically at the first eligible Overview observation (during
+              the selected year for yearly goals).
+              {objective?.metric === "debt" &&
+                objective.startingValueMinor != null && (
+                  <>
+                    {" "}
+                    Starting balance:{" "}
+                    {formatCurrency(objective.startingValueMinor, currency)}.
+                  </>
+                )}
+            </p>
+          )}
+          <p
+            id={`${prefix}-completion`}
+            className="text-xs text-muted-foreground"
+          >
             Completion is recorded when Overview is checked with an available
-            valuation at or above the target; yearly goals must be checked
-            during their selected year. Completion is never inferred
-            retroactively.
+            {isDebt
+              ? " total debt balance at or below the target"
+              : ` ${metricLabel.toLowerCase()} valuation at or above the target`}
+            ; yearly goals must be checked during their selected year.
+            Completion is never inferred retroactively.
           </p>
           {scope === "yearly" && Number(year) < currentYear && !completed && (
             <p className="text-xs text-muted-foreground">

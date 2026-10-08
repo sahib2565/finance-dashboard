@@ -2,33 +2,42 @@ import { and, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/lib/db';
 import { netWorthObjectives as objectives } from '@/lib/db/schema';
-import { canCompleteObjective, objectiveInputSchema, objectiveView, ObjectiveError } from '@/lib/objectives';
+import { canCompleteObjective, objectiveInputSchema, objectiveView, ObjectiveError, objectiveValue, isObjectiveEligible, type ObjectiveSnapshot } from '@/lib/objectives';
 import { getFxRates } from '@/lib/market/fx';
 import { convertMinor } from '@/lib/currency';
 import { getSettings } from './settings';
-import type { ObjectiveInput, ObjectiveSectionData, OverviewSummary } from '@/lib/types';
+import type { ObjectiveInput, ObjectiveSectionData } from '@/lib/types';
 
 /** Server-only service: the snapshot is supplied by Overview, never by client input. */
 export async function getObjectiveSection(
-  snapshot: Pick<OverviewSummary, 'netWorthMinor' | 'currency'> | null,
+  snapshot: ObjectiveSnapshot | null,
   baseCurrency: string,
 ): Promise<ObjectiveSectionData> {
   const now = new Date();
   let rows = await db.select().from(objectives).orderBy(objectives.createdAt, objectives.id);
   const converted = new Map<string, number>();
-  let valuationAvailable = snapshot !== null && Number.isSafeInteger(snapshot.netWorthMinor);
+  let valuationAvailable = snapshot !== null;
   if (snapshot && valuationAvailable) {
     // Goals retain their original currency if the dashboard's base currency changes.
-    const currencies = [...new Set(rows.filter(r => !r.completedAt && (r.scope === 'lifetime' || r.year! >= now.getUTCFullYear())).map(r => r.currency))];
-    const values = await Promise.allSettled(currencies.map(async currency => {
-      const fx = await getFxRates(currency, [snapshot.currency]);
-      const value = convertMinor(snapshot.netWorthMinor, snapshot.currency, currency, fx.rates);
-      if (!Number.isSafeInteger(value)) throw new Error('Net worth exceeds supported range');
-      converted.set(currency, value);
+    const open = rows.filter(r => !r.completedAt && (r.scope === 'lifetime' || r.year! >= now.getUTCFullYear()));
+    const values = await Promise.allSettled(open.map(async row => {
+      const key = `${row.metric}:${row.currency}`;
+      const native = objectiveValue(snapshot, row.metric);
+      if (!Number.isSafeInteger(native) || (row.metric === 'debt' && native < 0)) throw new Error('Balance unavailable');
+      const fx = await getFxRates(row.currency, [snapshot.currency]);
+      const value = convertMinor(native, snapshot.currency, row.currency, fx.rates);
+      if (!Number.isSafeInteger(value)) throw new Error('Balance exceeds supported range');
+      converted.set(key, value);
     }));
     if (values.some(value => value.status === 'rejected')) valuationAvailable = false;
     for (const row of rows) {
-      const value = converted.get(row.currency) ?? null;
+      const value = converted.get(`${row.metric}:${row.currency}`) ?? null;
+      const eligible = isObjectiveEligible(row, now);
+      if (row.metric === 'debt' && !row.completedAt && eligible && value !== null && row.startingValueMinor === null) {
+        // Capture the first eligible observation once, even during concurrent page loads.
+        await db.update(objectives).set({ startingValueMinor: value, updatedAt: now })
+          .where(and(eq(objectives.id, row.id), eq(objectives.version, row.version), isNull(objectives.completedAt), isNull(objectives.startingValueMinor)));
+      }
       if (canCompleteObjective(row, value, now)) {
         await db.update(objectives).set({ completedAt: now, completedNetWorthMinor: value, updatedAt: now })
           .where(and(eq(objectives.id, row.id), eq(objectives.version, row.version), isNull(objectives.completedAt)));
@@ -38,7 +47,7 @@ export async function getObjectiveSection(
     rows = await db.select().from(objectives).orderBy(objectives.createdAt, objectives.id);
   }
   return {
-    objectives: rows.map(row => objectiveView(row, converted.get(row.currency) ?? null, now)),
+    objectives: rows.map(row => objectiveView(row, converted.get(`${row.metric}:${row.currency}`) ?? null, now)),
     currency: baseCurrency, currentYear: now.getUTCFullYear(), valuationAvailable,
   };
 }
@@ -56,10 +65,11 @@ export async function upsertObjective(input: ObjectiveInput): Promise<{ id: stri
   return db.transaction(async tx => {
     const [old] = await tx.select().from(objectives).where(eq(objectives.id, id)).for('update');
     if (!old) throw new ObjectiveError('This objective no longer exists');
-    if (old.completedAt && (old.targetMinor !== values.targetMinor || old.scope !== values.scope || old.year !== values.year)) {
-      throw new ObjectiveError('Completed targets are preserved. Add a new objective for a different target or year.');
+    const targetChanged = old.metric !== values.metric || old.targetMinor !== values.targetMinor || old.scope !== values.scope || old.year !== values.year;
+    if (old.completedAt && targetChanged) {
+      throw new ObjectiveError('Completed targets are preserved. Add a new objective for a different type, target or year.');
     }
-    const [updated] = await tx.update(objectives).set({ ...values, updatedAt: new Date(), version: sql`${objectives.version} + 1` })
+    const [updated] = await tx.update(objectives).set({ ...values, startingValueMinor: targetChanged ? null : old.startingValueMinor, updatedAt: new Date(), version: sql`${objectives.version} + 1` })
       .where(eq(objectives.id, id)).returning({ id: objectives.id });
     return updated;
   });

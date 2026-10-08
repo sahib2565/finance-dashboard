@@ -405,3 +405,11 @@ being built in parallel by subagents; frontend pages come next.
 - ☑ Add additive migration with completion evidence, original currency and optimistic concurrency guard; retain completed milestones after market declines.
 - ☑ Verify 152 unit tests, lint, typecheck and production build. Replay migrations and test CRUD, concurrent completion, real Overview integration, calendar eligibility, currency changes and FX failure against isolated PostgreSQL.
 - ☑ Production browser verified yearly/lifetime creation, live progress, target edits and automatic completion records; visual layout checked. Existing financial data remained untouched.
+
+## Goal types
+
+- ☑ Add Net worth, Portfolio, Cash and Debt selection to yearly/lifetime goal forms and metric-aware card labels.
+- ☑ Preserve existing goals as Net worth; extend migration checks to support zero-debt targets and direction-aware completion evidence.
+- ☑ Track debt repayment from the first eligible observed balance; preserve baseline on rename and reset on open target/type/year/scope edits.
+- ☑ Verify 156 unit tests, lint, typecheck, production build and repeated migrations. Disposable database checks cover independent metric values, zero-debt completion, repayment progress, baseline reset/preservation, and completed-type locks.
+- ☑ Production browser verified all selector options and zero-debt goal creation/completion. Existing financial data was not changed.

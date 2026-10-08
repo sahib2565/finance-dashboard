@@ -9,7 +9,7 @@ files you control. Dark-first UI inspired by the premium-minimal feel of Umbrel.
 
 ## Features
 
-- **Overview** — net worth, monthly spend, portfolio value, total debt, trends, and yearly/lifetime net-worth objectives.
+- **Overview** — net worth, monthly spend, portfolio value, total debt, trends, and yearly/lifetime net-worth, portfolio, cash and debt objectives.
 - **Spending** — spend by category, trend over time, top merchants, rule-based auto-categorization.
 - **Portfolio** — holdings valued against near-realtime prices, gain/loss, allocation, on-demand refresh.
 - **Debt** — balances, APR, amortization, projected payoff.
@@ -145,10 +145,12 @@ Migration `0004_lying_whizzer.sql` adds debt links and the Debt category. It pre
 
 Run `pnpm db:migrate` for a local Node setup, or `docker compose up --build -d` to update Docker and run the migration before the app starts.
 
-### Net-worth objectives
+### Financial objectives
 
-Overview includes **Yearly**, **Lifetime**, and **Completed goals**. Use Add goal to choose a name, target amount, and either a calendar year or no deadline. Progress uses the same net worth shown on Overview, with the amount remaining. A yearly goal is an absolute net-worth target, not the amount to save during that year.
+Overview includes **Yearly**, **Lifetime**, and **Completed goals**. Use Add goal to choose a name, **Goal type** (Net worth, Portfolio, Cash, or Debt), target amount, and either a calendar year or no deadline. Existing goals retain their Net worth type. Open goals can be edited, including their type.
 
-Completion is recorded when Overview observes net worth at or above the target. Yearly completion is recorded only during the selected UTC calendar year; historical achievements are not inferred from today's balance. Once completed, the date and observed net worth remain saved even after a decline. Completed targets can be renamed or deleted; create a new goal to change their amount, scope, or year. Open goals can be edited. Targets retain their original currency when Settings changes, using reference FX for current progress.
+Net worth, portfolio, and cash goals complete at or above the target. Debt goals complete when **total remaining debt** is at or below the target; zero means debt-free. Debt progress uses the starting balance saved on the first eligible Overview visit, and shows the amount still to repay. Changing an open debt goal's target, type, year or scope restarts its baseline; renaming it does not. Yearly goals are balance targets, not annual contributions.
 
-Apply migration `0005_equal_oracle.sql` with `pnpm db:migrate`, or rebuild/start the Docker stack (its migrate service applies it automatically).
+Completion is recorded when Overview observes an eligible balance. Yearly goals track only during their selected UTC calendar year. Historical achievements are not inferred from today's balance. Completed goals retain their date and observed balance after later changes; their type, target, scope and year are locked, while renaming and deletion remain available. Targets retain their original currency when Settings changes, using reference FX for progress.
+
+Apply migrations with `pnpm db:migrate`, or rebuild/start the Docker stack (its migrate service applies them automatically). Migration `0006_robust_human_torch.sql` adds goal types and debt baselines while preserving existing goals and completion records.
