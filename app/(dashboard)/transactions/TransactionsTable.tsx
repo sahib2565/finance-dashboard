@@ -148,6 +148,28 @@ export function TransactionsTable({
     return pendingPersonal[row.id] ?? row.isPersonal
   }
 
+  function getTotal(rows: TransactionView[]){
+    if(rows.length == 0){
+      return [0,false];
+    }
+    let result = 0;
+    for(let row of rows){
+      if(row.type === "credit"){
+        result += row.amountMinor;
+      }else{
+        result -= row.amountMinor;
+      }
+    }
+    let output = "";
+    if(result < 0){
+      output = "-".concat(moneyLabel(Math.abs(result), rows[0].currency));
+    }else{
+      output = "+".concat(moneyLabel(Math.abs(result), rows[0].currency));
+    }
+    return [output,result > 0 ? true : false];
+
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -170,6 +192,17 @@ export function TransactionsTable({
 
       <Table>
         <TableHeader>
+          {search.trim() !== "" && (
+            <TableRow className="border-none pb-5">
+              <TableHead className="font-bold font-mono text-large">Total: </TableHead>
+              <TableHead></TableHead>
+              <TableHead></TableHead>
+              <TableHead></TableHead>
+              <TableHead className="w-48"></TableHead>
+              <TableHead className={"text-right font-bold font-mono font text-large " + (getTotal(rows)[1] ? "text-positive" : "text-negative")}>
+                {getTotal(rows)[0]}</TableHead>
+            </TableRow>
+          )}
           <TableRow>
             <TableHead>Date</TableHead>
             <TableHead>Description</TableHead>
