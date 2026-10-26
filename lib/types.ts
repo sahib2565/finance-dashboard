@@ -266,9 +266,16 @@ export interface TransactionView {
   debtId: string | null;
   debtName: string | null;
 }
+export interface TransactionTotals {
+  currency: string;
+  incomeMinor: number;
+  spendingMinor: number;
+  netMinor: number;
+}
 export interface PaginatedTransactions {
   rows: TransactionView[];
   total: number;
+  totals: TransactionTotals[];
   page: number;
   pageSize: number;
 }

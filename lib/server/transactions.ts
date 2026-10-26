@@ -51,11 +51,24 @@ export async function listTransactions(
 
   const where = filters.length ? and(...filters) : undefined;
 
+  // Aggregate the same filtered set before pagination, keeping currencies separate.
   const totalRows = await db
-    .select({ value: count() })
+    .select({
+      currency: transactions.currency,
+      value: count(),
+      incomeMinor: sql<string>`coalesce(sum(${transactions.amountMinor}) filter (where ${transactions.type} = 'credit'), 0)`,
+      spendingMinor: sql<string>`coalesce(sum(${transactions.amountMinor}) filter (where ${transactions.type} = 'debit'), 0)`,
+    })
     .from(transactions)
-    .where(where);
-  const total = Number(totalRows[0]?.value ?? 0);
+    .where(where)
+    .groupBy(transactions.currency)
+    .orderBy(asc(transactions.currency));
+  const total = totalRows.reduce((sum, row) => sum + Number(row.value), 0);
+  const totals = totalRows.map((row) => {
+    const incomeMinor = Number(row.incomeMinor);
+    const spendingMinor = Number(row.spendingMinor);
+    return { currency: row.currency, incomeMinor, spendingMinor, netMinor: incomeMinor - spendingMinor };
+  });
 
   const rows = await db
     .select({
@@ -99,7 +112,7 @@ export async function listTransactions(
     debtName: r.debtName,
   }));
 
-  return { rows: view, total, page, pageSize };
+  return { rows: view, total, totals, page, pageSize };
 }
 
 export async function listCategories(): Promise<CategoryView[]> {
