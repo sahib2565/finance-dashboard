@@ -11,7 +11,7 @@ import { db } from '@/lib/db';
 import { categories, transactions, debts } from '@/lib/db/schema';
 import type {
   CategoryView,
-  PaginatedTransactions,
+  PaginatedTransactionsWithTotals,
   TransactionInput,
   TransactionQuery,
   TransactionView,
@@ -27,7 +27,7 @@ const MAX_PAGE_SIZE = 200;
 
 export async function listTransactions(
   query: TransactionQuery = {},
-): Promise<PaginatedTransactions> {
+): Promise<PaginatedTransactionsWithTotals> {
   const page = Math.max(1, query.page ?? 1);
   const pageSize = Math.min(MAX_PAGE_SIZE, Math.max(1, query.pageSize ?? DEFAULT_PAGE_SIZE));
   const offset = (page - 1) * pageSize;

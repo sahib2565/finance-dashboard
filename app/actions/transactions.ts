@@ -14,7 +14,7 @@ import {
 } from '@/lib/server/transactions';
 import type {
   CategoryView,
-  PaginatedTransactions,
+  PaginatedTransactionsWithTotals,
   RuleInput,
   TransactionInput,
   TransactionQuery,
@@ -27,7 +27,7 @@ function refreshLedger() {
   for (const path of ['/transactions', '/debt', '/spending', '/']) revalidatePath(path);
 }
 
-export async function listTransactions(query?: TransactionQuery): Promise<PaginatedTransactions> {
+export async function listTransactions(query?: TransactionQuery): Promise<PaginatedTransactionsWithTotals> {
   await requireSession();
   return listTransactionsImpl(query);
 }

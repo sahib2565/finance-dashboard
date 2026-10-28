@@ -275,9 +275,11 @@ export interface TransactionTotals {
 export interface PaginatedTransactions {
   rows: TransactionView[];
   total: number;
-  totals: TransactionTotals[];
   page: number;
   pageSize: number;
+}
+export interface PaginatedTransactionsWithTotals extends PaginatedTransactions {
+  totals: TransactionTotals[];
 }
 export interface TransactionInput {
   id?: string;

@@ -6,7 +6,7 @@ import { ChevronLeft, ChevronRight, Pencil, Search, User, Users } from "lucide-r
 import { toast } from "sonner"
 
 import { setTransactionCategory, setTransactionPersonal } from "@/app/actions/transactions"
-import type { CategoryView, DebtView, TransactionTotals, TransactionView } from "@/lib/types"
+import type { CategoryView, DebtView, TransactionView } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -32,7 +32,6 @@ const UNCATEGORIZED = "__none__"
 
 export type TransactionsTableProps = {
   rows: TransactionView[]
-  totals: TransactionTotals[]
   categories: CategoryView[]
   debts: DebtView[]
   total: number
@@ -54,7 +53,6 @@ function dateLabel(iso: string): string {
 
 export function TransactionsTable({
   rows,
-  totals,
   categories,
   debts,
   total,
@@ -150,6 +148,28 @@ export function TransactionsTable({
     return pendingPersonal[row.id] ?? row.isPersonal
   }
 
+  function getTotal(rows: TransactionView[]){
+    if(rows.length == 0){
+      return [0,false];
+    }
+    let result = 0;
+    for(let row of rows){
+      if(row.type === "credit"){
+        result += row.amountMinor;
+      }else{
+        result -= row.amountMinor;
+      }
+    }
+    let output = "";
+    if(result < 0){
+      output = "-".concat(moneyLabel(Math.abs(result), rows[0].currency));
+    }else{
+      output = "+".concat(moneyLabel(Math.abs(result), rows[0].currency));
+    }
+    return [output,result > 0 ? true : false];
+
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -170,46 +190,19 @@ export function TransactionsTable({
         <TransactionDialog categories={categories} debts={debts} currency={currency} />
       </div>
 
-      {initialSearch.trim() !== "" && (
-        <section aria-label="Search totals" className="space-y-3 rounded-lg border bg-muted/30 p-4">
-          <p className="text-sm text-muted-foreground">
-            All {total} matching transactions for “{initialSearch}”
-          </p>
-          {totals.length === 0 ? (
-            <p className="text-sm">No matching transactions.</p>
-          ) : totals.map((summary) => (
-            <div key={summary.currency} className="space-y-2">
-              <p className="text-sm font-semibold">{summary.currency}</p>
-              <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div>
-                  <dt className="text-xs text-muted-foreground">Income</dt>
-                  <dd className="tabular font-mono font-semibold text-positive">
-                    {moneyLabel(summary.incomeMinor, summary.currency)}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-muted-foreground">Spending</dt>
-                  <dd className="tabular font-mono font-semibold">
-                    {moneyLabel(summary.spendingMinor, summary.currency)}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-muted-foreground">Net</dt>
-                  <dd className={cn("tabular font-mono font-semibold", {
-                    "text-positive": summary.netMinor > 0,
-                    "text-negative": summary.netMinor < 0,
-                  })}>
-                    {summary.netMinor > 0 ? "+" : ""}{moneyLabel(summary.netMinor, summary.currency)}
-                  </dd>
-                </div>
-              </dl>
-            </div>
-          ))}
-        </section>
-      )}
-
       <Table>
         <TableHeader>
+          {search.trim() !== "" && (
+            <TableRow className="border-none pb-5">
+              <TableHead className="font-bold font-mono text-large">Total: </TableHead>
+              <TableHead></TableHead>
+              <TableHead></TableHead>
+              <TableHead></TableHead>
+              <TableHead className="w-48"></TableHead>
+              <TableHead className={"text-right font-bold font-mono font text-large " + (getTotal(rows)[1] ? "text-positive" : "text-negative")}>
+                {getTotal(rows)[0]}</TableHead>
+            </TableRow>
+          )}
           <TableRow>
             <TableHead>Date</TableHead>
             <TableHead>Description</TableHead>

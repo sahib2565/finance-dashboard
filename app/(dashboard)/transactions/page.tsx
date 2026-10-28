@@ -17,7 +17,6 @@ const PAGE_SIZE = 25
 const EMPTY: PaginatedTransactions = {
   rows: [],
   total: 0,
-  totals: [],
   page: 1,
   pageSize: PAGE_SIZE,
 }
@@ -29,7 +28,7 @@ export default async function TransactionsPage({
 }) {
   const sp = await searchParams
   const page = Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1)
-  const search = (sp.search ?? "").trim()
+  const search = sp.search ?? ""
 
   let data = EMPTY
   let categories: CategoryView[] = []
@@ -85,9 +84,7 @@ export default async function TransactionsPage({
       ) : (
         <SectionCard noBodyPadding contentClassName="p-4 sm:p-5">
           <TransactionsTable
-            key={search}
             rows={data.rows}
-            totals={data.totals}
             categories={categories}
             debts={debts}
             total={data.total}

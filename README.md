@@ -63,10 +63,6 @@ pnpm worker                 # (optional) background price refresh
 | `PRICE_REFRESH_MINUTES` | — | `15` | Worker refresh cadence. |
 | `AUTH_PASSWORD` / `AUTH_SECRET` | — | — | Optional single-user gate. |
 
-## Transactions search
-
-Transactions search shows income, spending, and net totals across **all matching transactions**, including other pages. Totals are grouped by the transaction's original currency; different currencies are never added together. The summary follows the submitted search and remains tied to those results while you edit the search field. Personal and family transactions are both included, matching the table.
-
 ## CSV formats
 
 The import UI maps your real headers to these canonical fields, so exact names don't have to match.
