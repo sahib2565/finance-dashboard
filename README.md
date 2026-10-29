@@ -111,8 +111,7 @@ docs/                 # MASTER_PLAN companion docs
 ## Deployment
 
 - **Self-host:** `docker compose up` (described above).
-- **Vercel:** deploy the app, set `DATABASE_URL` to a Neon database, run migrations, and use Vercel
-  Cron (or the worker container) for price refresh.
+- **Vercel Hobby + Neon Free:** follow [the deployment guide](docs/VERCEL.md) to copy an existing database, configure private login credentials, and deploy with a daily price refresh. The Portfolio Refresh button also works on demand.
 
 ## License
 

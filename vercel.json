@@ -1,0 +1,13 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "installCommand": "pnpm install --frozen-lockfile",
+  "buildCommand": "pnpm build",
+  "regions": ["fra1"],
+  "crons": [
+    {
+      "path": "/api/cron/prices",
+      "schedule": "0 22 * * *"
+    }
+  ]
+}

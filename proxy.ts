@@ -11,6 +11,9 @@ import { SESSION_COOKIE, verifySessionToken } from '@/lib/auth';
  * is fine here — session verification uses Web Crypto, available in that runtime.
  */
 export async function proxy(req: NextRequest) {
+  // Vercel cron uses its own bearer secret, checked by this exact route handler.
+  if (req.nextUrl.pathname === '/api/cron/prices') return NextResponse.next();
+
   const token = req.cookies.get(SESSION_COOKIE)?.value;
   if (await verifySessionToken(token)) return NextResponse.next();
 
