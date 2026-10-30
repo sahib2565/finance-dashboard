@@ -1,3 +1,7 @@
 ignoredBuiltDependencies:
   - sharp
   - unrs-resolver
+
+# The Yahoo v3 client pins an older Zod minor; use the patched compatible v4 API.
+overrides:
+  yahoo-finance2>zod: 4.6.7

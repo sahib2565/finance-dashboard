@@ -1,3 +1,4 @@
+import { requireSession } from '@/lib/server/session';
 import { getSettings } from "@/app/actions/settings"
 import { listCashAccounts } from "@/app/actions/cash"
 import type { CashAccount, SettingsView } from "@/lib/types"
@@ -17,6 +18,7 @@ const DEFAULT_SETTINGS: SettingsView = {
 }
 
 export default async function SettingsPage() {
+  await requireSession();
   let settings = DEFAULT_SETTINGS
   try {
     settings = await getSettings()

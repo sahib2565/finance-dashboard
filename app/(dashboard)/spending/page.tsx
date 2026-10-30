@@ -1,3 +1,4 @@
+import { requireSession } from '@/lib/server/session';
 import { PieChart as PieChartIcon, Store } from "lucide-react"
 
 import {
@@ -34,6 +35,7 @@ export default async function SpendingPage({
 }: {
   searchParams: Promise<{ month?: string; year?: string }>
 }) {
+  await requireSession();
   const sp = await searchParams
 
   let currency = "EUR"

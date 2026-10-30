@@ -13,6 +13,7 @@ import { db } from '@/lib/db';
 import { categorizationRules, transactions } from '@/lib/db/schema';
 import type { RuleInput } from '@/lib/types';
 import { DebtPaymentError, lockDebtLedger } from './debt-ledger';
+import { compileRuleRegex, matchRuleRegex } from '@/lib/safe-regex';
 
 export type MatchType = 'contains' | 'equals' | 'regex';
 export type AmountSign = 'any' | 'debit' | 'credit';
@@ -44,12 +45,7 @@ export function matchRule(rule: RuleLike, txn: TxnLike): boolean {
     case 'contains':
       return haystack.includes(pattern.toLowerCase().trim());
     case 'regex':
-      try {
-        return new RegExp(pattern, 'i').test(txn.rawDescription ?? txn.description ?? '');
-      } catch {
-        // Invalid regex never matches (and never throws).
-        return false;
-      }
+      return matchRuleRegex(pattern, txn.rawDescription ?? txn.description ?? '');
     default:
       return false;
   }
@@ -175,6 +171,12 @@ export async function setTransactionCategory(
 export async function createRule(
   input: RuleInput,
 ): Promise<{ id: string; recategorized: number }> {
+  if (typeof input.pattern !== 'string' || !input.pattern.trim() || input.pattern.length > 512) {
+    throw new Error('Rule patterns must contain between 1 and 512 characters');
+  }
+  if (input.matchType === 'regex' && !compileRuleRegex(input.pattern)) {
+    throw new Error('Use a valid RE2 pattern without lookaround or backreferences');
+  }
   const inserted = await db
     .insert(categorizationRules)
     .values({

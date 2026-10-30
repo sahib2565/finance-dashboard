@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import { headers } from "next/headers"
 import { Geist, Geist_Mono } from "next/font/google"
 import "./globals.css"
 
@@ -22,11 +23,12 @@ export const metadata: Metadata = {
     "A dark, premium command center for your spending, portfolio, debt, and projections.",
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode
 }>) {
+  const nonce = (await headers()).get("x-nonce") ?? undefined
   return (
     // `class="dark"` keeps the first paint dark before next-themes hydrates.
     // suppressHydrationWarning is required by next-themes (it sets the class).
@@ -37,6 +39,7 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col bg-background text-foreground">
         <ThemeProvider
+          nonce={nonce}
           attribute="class"
           defaultTheme="dark"
           enableSystem={false}

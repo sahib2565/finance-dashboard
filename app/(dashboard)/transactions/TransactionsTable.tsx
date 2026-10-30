@@ -153,7 +153,7 @@ export function TransactionsTable({
       return [0,false];
     }
     let result = 0;
-    for(let row of rows){
+    for(const row of rows){
       if(row.type === "credit"){
         result += row.amountMinor;
       }else{

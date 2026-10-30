@@ -12,14 +12,24 @@ Configure these as server-only Production environment variables before deploymen
 | --- | --- |
 | `DATABASE_URL` | Neon's pooled PostgreSQL URL with TLS enabled |
 | `AUTH_USERNAME` | Your dashboard login name |
-| `AUTH_PASSWORD` | A strong private password, replacing the development default |
-| `AUTH_SECRET` | A newly generated random secret for session signing |
-| `AUTH_COOKIE_SECURE` | `true` for Vercel HTTPS |
+| `AUTH_PASSWORD` | A unique private password with at least 12 characters |
+| `AUTH_SECRET` | A newly generated random secret with at least 32 characters |
+| `AUTH_COOKIE_SECURE` | Optional; Vercel and production cookies are always Secure |
 | `CRON_SECRET` | A separate random secret, at least 32 characters |
 | `MARKET_DATA_PROVIDER` | `yahoo`, or the existing configured provider |
 | `MARKET_DATA_API_KEY` | Only if required by the configured provider |
 
 Keep database credentials, passwords, and signing secrets out of Git. Preview deployments should use a separate test database and separate secrets.
+
+The security update requires migration `0007_login_attempt_limits` **before** deploying the new app. Run `pnpm db:migrate` against the intended database using its configured connection; this adds only the login-attempt table. The app refuses sign-in when the limiter database or table is unavailable.
+
+Login permits at most 10 attempts per 15-minute window across all instances, IPs, and supplied usernames. Successful attempts also count. A shared single-user bucket keeps storage bounded and prevents rotating usernames or IPs from bypassing throttling. A burst can temporarily block even the correct password until the window expires.
+
+There are no fallback credentials in any environment. Verify the password and signing secret meet the lengths above before deployment. The new token format signs everyone out once; changing the username, password, or signing secret also invalidates existing cookies. Production self-hosting now requires HTTPS; use the development server for local plain HTTP.
+
+Vercel Authentication is configured for **All Deployments** as requested, including production aliases. Test from a signed-out browser to confirm the Vercel sign-in gate. Keep the separate application login and cron bearer checks. Verify the next scheduled price refresh after changing deployment protection; do not add a public exemption or weaken the cron secret to bypass it.
+
+Regular-expression categorization rules now use RE2, with 512-character patterns and 10,000-character descriptions. Backreferences and lookaround are unsupported; existing incompatible rules stop matching and need rewriting. Projection horizons are limited to integer values from 0 to 100 years.
 
 ## Copying existing local data
 

@@ -1,3 +1,4 @@
+import { requireSession } from '@/lib/server/session';
 import { Landmark, Pencil } from "lucide-react"
 
 import { listDebts } from "@/app/actions/debts"
@@ -23,6 +24,7 @@ function payoffLabel(debt: DebtView): string {
 }
 
 export default async function DebtPage() {
+  await requireSession();
   let debts: DebtView[] = []
   let currency = "EUR"
 

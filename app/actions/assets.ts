@@ -1,15 +1,9 @@
 'use server';
 
-import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
-import { SESSION_COOKIE, verifySessionToken } from '@/lib/auth';
+import { requireSession } from '@/lib/server/session';
 import * as assets from '@/lib/server/assets';
 import type { AssetInput } from '@/lib/types';
-
-async function requireSession() {
-  const store = await cookies();
-  if (!await verifySessionToken(store.get(SESSION_COOKIE)?.value)) throw new Error('Please sign in');
-}
 
 export async function listAssets() {
   await requireSession();

@@ -1,3 +1,4 @@
+import { requireSession } from '@/lib/server/session';
 import { Pencil, Wallet } from "lucide-react"
 
 import { getPortfolio } from "@/app/actions/portfolio"
@@ -49,6 +50,7 @@ function asOfLabel(iso: string | null): string {
 }
 
 export default async function PortfolioPage() {
+  await requireSession();
   let loadError = false
   let portfolio = ZERO_PORTFOLIO
   let currency = "EUR"

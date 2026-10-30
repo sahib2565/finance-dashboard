@@ -1,3 +1,4 @@
+import { requireSession } from '@/lib/server/session';
 import { ArrowLeftRight } from "lucide-react"
 
 import { listCategories, listTransactions } from "@/app/actions/transactions"
@@ -26,6 +27,7 @@ export default async function TransactionsPage({
 }: {
   searchParams: Promise<{ page?: string; search?: string }>
 }) {
+  await requireSession();
   const sp = await searchParams
   const page = Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1)
   const search = sp.search ?? ""

@@ -10,9 +10,7 @@ const EnvSchema = z.object({
   MARKET_DATA_PROVIDER: z.enum(['finnhub', 'twelvedata', 'yahoo']).default('yahoo'),
   MARKET_DATA_API_KEY: z.string().optional(),
   PRICE_REFRESH_MINUTES: z.coerce.number().int().positive().default(15),
-  // Optional single-user auth gate (see docs/MASTER_PLAN.md A1).
-  AUTH_PASSWORD: z.string().optional(),
-  AUTH_SECRET: z.string().optional(),
+  // Login credentials are validated on demand in lib/auth.ts, not during builds.
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
 });
 

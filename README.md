@@ -42,11 +42,11 @@ Open <http://localhost:3000>, go to **Import**, and upload your CSVs (samples in
 
 ## Local development
 
-Requires Node 20+ and pnpm. Point `DATABASE_URL` at a local Postgres or a free [Neon](https://neon.tech) database.
+Requires Node 22 and pnpm. Point `DATABASE_URL` at a local Postgres or a free [Neon](https://neon.tech) database.
 
 ```bash
 pnpm install
-cp .env.example .env        # set DATABASE_URL
+cp .env.example .env        # set DATABASE_URL and the required AUTH_* credentials
 pnpm db:migrate             # apply schema
 pnpm db:seed                # default categories + rules + settings
 pnpm dev                    # http://localhost:3000
@@ -61,7 +61,9 @@ pnpm worker                 # (optional) background price refresh
 | `MARKET_DATA_PROVIDER` | — | `yahoo` | `yahoo` (no key) · `finnhub` · `twelvedata`. |
 | `MARKET_DATA_API_KEY` | for finnhub/twelvedata | — | Provider API key. |
 | `PRICE_REFRESH_MINUTES` | — | `15` | Worker refresh cadence. |
-| `AUTH_PASSWORD` / `AUTH_SECRET` | — | — | Optional single-user gate. |
+| `AUTH_USERNAME` | ✅ | — | Your single-user login name. |
+| `AUTH_PASSWORD` | ✅ | — | Unique password, at least 12 characters; no development fallback. |
+| `AUTH_SECRET` | ✅ | — | Random signing secret, at least 32 characters. |
 
 ## CSV formats
 

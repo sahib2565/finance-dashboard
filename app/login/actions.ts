@@ -7,26 +7,29 @@ import {
   SESSION_COOKIE,
   SESSION_MAX_AGE_SEC,
   createSessionToken,
-  getCredentials,
+  credentialsMatch,
+  secureSessionCookie,
 } from '@/lib/auth';
+import { safeNext } from '@/lib/safe-redirect';
+import { consumeLoginAttempt } from '@/lib/server/login-limit';
 
 export type LoginState = { error?: string };
-
-/** Only accept same-origin relative paths (e.g. "/spending"), never absolute or protocol-relative URLs. */
-function safeNext(raw: unknown): string {
-  const next = String(raw ?? '');
-  if (next.startsWith('/') && !next.startsWith('//')) return next;
-  return '/';
-}
 
 export async function login(_prev: LoginState, formData: FormData): Promise<LoginState> {
   const username = String(formData.get('username') ?? '').trim();
   const password = String(formData.get('password') ?? '');
   const next = safeNext(formData.get('next'));
 
-  const creds = getCredentials();
-  if (username !== creds.username || password !== creds.password) {
-    return { error: 'Invalid username or password.' };
+  try {
+    if (!await consumeLoginAttempt()) {
+      return { error: 'Too many sign-in attempts. Please try again in 15 minutes.' };
+    }
+    if (username.length > 128 || password.length > 1024 || !credentialsMatch(username, password)) {
+      return { error: 'Invalid username or password.' };
+    }
+  } catch {
+    // Missing configuration or an unavailable limiter must never allow sign-in.
+    return { error: 'Sign-in is temporarily unavailable. Please try again later.' };
   }
 
   const token = await createSessionToken(username);
@@ -34,10 +37,7 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
   store.set(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',
-    // The app is self-hosted over plain HTTP (localhost / LAN), so a `Secure` cookie would be
-    // dropped by the browser and re-prompt on every navigation. Only opt in behind real HTTPS
-    // by setting AUTH_COOKIE_SECURE=true.
-    secure: process.env.AUTH_COOKIE_SECURE === 'true',
+    secure: secureSessionCookie(),
     path: '/',
     maxAge: SESSION_MAX_AGE_SEC,
   });

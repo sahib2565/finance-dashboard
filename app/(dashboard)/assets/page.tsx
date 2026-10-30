@@ -1,3 +1,4 @@
+import { requireSession } from '@/lib/server/session';
 import { Boxes, Pencil } from "lucide-react"
 
 import { getAssetsSummary, listAssets } from "@/app/actions/assets"
@@ -24,6 +25,7 @@ function money(minor: number, currency: string) {
 }
 
 export default async function AssetsPage() {
+  await requireSession();
   const [rowsResult, summaryResult, settingsResult] = await Promise.allSettled([
     listAssets(),
     getAssetsSummary(),

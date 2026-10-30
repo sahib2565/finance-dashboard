@@ -1,88 +1,64 @@
-/**
- * Minimal single-user session auth (no external library), edge-safe.
- *
- * A session is a signed token `payload.sig` where sig = HMAC-SHA256(payload, AUTH_SECRET)
- * and payload = base64url(JSON({ u, exp })). Verified in middleware (edge) and set/cleared
- * by server actions (node). Credentials come from env with the requested defaults so the
- * gate works out of the box; override them (and AUTH_SECRET) in production.
- */
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 
 export const SESSION_COOKIE = 'fd_session';
-export const SESSION_MAX_AGE_SEC = 60 * 60 * 24 * 30; // 30 days
+export const SESSION_MAX_AGE_SEC = 60 * 60 * 24 * 30;
 
-function envOr(name: string, fallback: string): string {
-  const v = process.env[name];
-  return v && v.length > 0 ? v : fallback;
+// Read at request time so builds and database workers do not require login secrets.
+// There are deliberately no development defaults, even outside production.
+function getAuthConfig() {
+  const username = process.env.AUTH_USERNAME?.trim();
+  const password = process.env.AUTH_PASSWORD;
+  const secret = process.env.AUTH_SECRET;
+  if (!username || username.length > 128 || !password || password.length < 12 ||
+      password.length > 1024 || !secret || secret.length < 32 ||
+      password === 'ee92827' || secret === 'fd-dev-secret-change-me') {
+    throw new Error('Configure AUTH_USERNAME, AUTH_PASSWORD (12+ characters), and AUTH_SECRET (32+ characters).');
+  }
+  return { username, password, secret };
 }
 
 export function getCredentials(): { username: string; password: string } {
-  return {
-    username: envOr('AUTH_USERNAME', 'ee92827'),
-    password: envOr('AUTH_PASSWORD', 'ee92827'),
-  };
+  const { username, password } = getAuthConfig();
+  return { username, password };
 }
 
-function getSecret(): string {
-  return envOr('AUTH_SECRET', 'fd-dev-secret-change-me');
+export function credentialsMatch(username: string, password: string): boolean {
+  const expected = getCredentials();
+  const digest = (u: string, p: string) => createHash('sha256').update(JSON.stringify([u, p])).digest();
+  return timingSafeEqual(digest(username, password), digest(expected.username, expected.password));
 }
 
-const encoder = new TextEncoder();
-
-function toBase64Url(bytes: Uint8Array): string {
-  let bin = '';
-  for (const b of bytes) bin += String.fromCharCode(b);
-  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+function signingKey() {
+  const { username, password, secret } = getAuthConfig();
+  // Changing any credential invalidates existing sessions. The password is never
+  // included in the cookie; only a key derived with the independent secret is used.
+  return createHmac('sha256', secret).update(JSON.stringify([username, password])).digest();
 }
 
-function fromBase64Url(s: string): Uint8Array {
-  const norm = s.replace(/-/g, '+').replace(/_/g, '/');
-  const pad = norm.length % 4 ? 4 - (norm.length % 4) : 0;
-  const bin = atob(norm + '='.repeat(pad));
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return bytes;
-}
-
-async function hmac(data: string): Promise<string> {
-  const key = await crypto.subtle.importKey(
-    'raw',
-    encoder.encode(getSecret()),
-    { name: 'HMAC', hash: 'SHA-256' },
-    false,
-    ['sign'],
-  );
-  const sig = await crypto.subtle.sign('HMAC', key, encoder.encode(data));
-  return toBase64Url(new Uint8Array(sig));
-}
-
-/** Constant-time-ish string comparison. */
-function safeEqual(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let r = 0;
-  for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return r === 0;
+export function secureSessionCookie(): boolean {
+  return process.env.NODE_ENV === 'production' || process.env.VERCEL === '1' ||
+    process.env.AUTH_COOKIE_SECURE === 'true';
 }
 
 export async function createSessionToken(username: string): Promise<string> {
-  const exp = Math.floor(Date.now() / 1000) + SESSION_MAX_AGE_SEC;
-  const payload = toBase64Url(encoder.encode(JSON.stringify({ u: username, exp })));
-  const sig = await hmac(payload);
-  return `${payload}.${sig}`;
+  if (username !== getCredentials().username) throw new Error('Invalid session user');
+  const iat = Math.floor(Date.now() / 1000);
+  const payload = Buffer.from(JSON.stringify({ v: 1, u: username, iat, exp: iat + SESSION_MAX_AGE_SEC })).toString('base64url');
+  const signature = createHmac('sha256', signingKey()).update(payload).digest('base64url');
+  return `${payload}.${signature}`;
 }
 
 export async function verifySessionToken(token: string | undefined): Promise<boolean> {
-  if (!token) return false;
-  const dot = token.indexOf('.');
-  if (dot < 1) return false;
-  const payload = token.slice(0, dot);
-  const sig = token.slice(dot + 1);
-
-  const expected = await hmac(payload);
-  if (!safeEqual(sig, expected)) return false;
-
+  if (!token || token.length > 2048 || !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{43}$/.test(token)) return false;
   try {
-    const data = JSON.parse(new TextDecoder().decode(fromBase64Url(payload)));
-    return typeof data?.exp === 'number' && data.exp > Math.floor(Date.now() / 1000);
+    const [payload, signature] = token.split('.');
+    const expected = createHmac('sha256', signingKey()).update(payload).digest();
+    if (!timingSafeEqual(Buffer.from(signature, 'base64url'), expected)) return false;
+    const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    const now = Math.floor(Date.now() / 1000);
+    return data?.v === 1 && data.u === getCredentials().username &&
+      Number.isSafeInteger(data.iat) && Number.isSafeInteger(data.exp) &&
+      data.iat <= now && data.exp > now && data.exp === data.iat + SESSION_MAX_AGE_SEC;
   } catch {
     return false;
   }

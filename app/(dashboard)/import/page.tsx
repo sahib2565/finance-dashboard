@@ -1,10 +1,12 @@
+import { requireSession } from '@/lib/server/session';
 import { PageHeader } from "@/components/shell"
 import { SectionCard } from "@/components/ui/section-card"
 import { ImportTabs } from "./ImportTabs"
 
 export const dynamic = "force-dynamic"
 
-export default function ImportPage() {
+export default async function ImportPage() {
+  await requireSession();
   return (
     <div className="space-y-8">
       <PageHeader

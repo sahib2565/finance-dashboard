@@ -8,11 +8,23 @@ on:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: securitytest
+          POSTGRES_PASSWORD: disposable-test-only
+          POSTGRES_DB: securitytest
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U securitytest"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
-        with:
-          version: 10
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -21,6 +33,12 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      - name: Verify persistent login limits
+        run: |
+          pnpm db:migrate
+          pnpm exec tsx tests/integration/login-limit.ts
+        env:
+          DATABASE_URL: postgresql://securitytest:disposable-test-only@127.0.0.1:5432/securitytest
       - name: Build
         run: pnpm build
         env:

@@ -4,13 +4,9 @@ import { LineChart } from "lucide-react"
 
 import { SESSION_COOKIE, verifySessionToken } from "@/lib/auth"
 import { LoginForm } from "./LoginForm"
+import { safeNext } from "@/lib/safe-redirect"
 
 export const dynamic = "force-dynamic"
-
-function safeNext(raw: string | undefined): string {
-  const next = raw ?? ""
-  return next.startsWith("/") && !next.startsWith("//") ? next : "/"
-}
 
 export default async function LoginPage({
   searchParams,

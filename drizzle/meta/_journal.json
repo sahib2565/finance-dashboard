@@ -50,6 +50,13 @@
       "when": 1791483811426,
       "tag": "0006_robust_human_torch",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1793381925550,
+      "tag": "0007_login_attempt_limits",
+      "breakpoints": true
     }
   ]
 }

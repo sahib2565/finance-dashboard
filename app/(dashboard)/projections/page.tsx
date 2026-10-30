@@ -1,3 +1,4 @@
+import { requireSession } from '@/lib/server/session';
 import { getSettings } from "@/app/actions/settings"
 import { getPortfolio } from "@/app/actions/portfolio"
 import { listScenarios } from "@/app/actions/projections"
@@ -8,6 +9,7 @@ import { ProjectionWorkbench } from "./ProjectionWorkbench"
 export const dynamic = "force-dynamic"
 
 export default async function ProjectionsPage() {
+  await requireSession();
   let currency = "EUR"
   let annualReturnPct = 7
   let monthlyContributionMinor = 0

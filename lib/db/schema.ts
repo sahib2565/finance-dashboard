@@ -39,6 +39,13 @@ export const assetTypeEnum = pgEnum('asset_type', ['equity', 'etf', 'crypto', 'o
 // ---------------------------------------------------------------------------
 // Tables
 // ---------------------------------------------------------------------------
+// One shared bucket for this single-user app; no client-supplied keys or IPs.
+export const loginAttempts = pgTable('login_attempts', {
+  key: text('key').primaryKey(),
+  attempts: integer('attempts').notNull(),
+  resetAt: timestamp('reset_at', { withTimezone: true }).notNull(),
+});
+
 export const categories = pgTable('categories', {
   id: uuid('id').defaultRandom().primaryKey(),
   name: text('name').notNull(),

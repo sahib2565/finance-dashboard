@@ -14,6 +14,7 @@
  * A ProjectionPoint is recorded once per completed year (year 0 = starting value).
  */
 import { and, eq } from 'drizzle-orm';
+import { z } from 'zod';
 
 import { db } from '@/lib/db';
 import { projectionScenarios } from '@/lib/db/schema';
@@ -26,8 +27,18 @@ import type {
 
 const MONTE_CARLO_PATHS = 500;
 
+const ProjectionSchema = z.object({
+  currentValueMinor: z.number().finite().min(-100_000_000_000_000).max(100_000_000_000_000),
+  annualReturnPct: z.number().finite().min(-100).max(100),
+  monthlyContributionMinor: z.number().finite().min(-100_000_000_000_000).max(100_000_000_000_000),
+  horizonYears: z.number().int().min(0).max(100),
+  volatilityPct: z.number().finite().min(0).max(100).optional(),
+  monteCarlo: z.boolean().optional(),
+});
+
 /** Deterministic compound-growth projection. Pure + testable. */
 export function computeProjection(input: ProjectionInput): ProjectionResult {
+  input = ProjectionSchema.parse(input);
   const horizonYears = Math.max(0, Math.floor(input.horizonYears));
   const rMonth = input.annualReturnPct / 100 / 12;
   const contribution = input.monthlyContributionMinor;
@@ -98,6 +109,10 @@ export function computeMonteCarloBands(
   paths = MONTE_CARLO_PATHS,
   seed = 1337,
 ): Map<number, Band> {
+  input = ProjectionSchema.parse(input);
+  if (!Number.isInteger(paths) || paths < 1 || paths > MONTE_CARLO_PATHS) {
+    throw new Error('Simulation paths must be between 1 and 500');
+  }
   const horizonYears = Math.max(0, Math.floor(input.horizonYears));
   const months = horizonYears * 12;
   const meanMonth = input.annualReturnPct / 100 / 12;
@@ -196,6 +211,7 @@ export async function listScenarios(): Promise<ProjectionScenarioView[]> {
 export async function saveScenario(
   input: ProjectionInput & { name: string },
 ): Promise<{ id: string }> {
+  input = ProjectionSchema.extend({ name: z.string().trim().min(1).max(100) }).parse(input);
   // currentValueMinor / monteCarlo aren't first-class columns → stash in `extra`.
   const extra = {
     currentValueMinor: input.currentValueMinor,
