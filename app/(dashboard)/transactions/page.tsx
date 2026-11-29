@@ -4,7 +4,7 @@ import { ArrowLeftRight } from "lucide-react"
 import { listCategories, listTransactions } from "@/app/actions/transactions"
 import { getSettings } from "@/app/actions/settings"
 import { listDebts } from "@/app/actions/debts"
-import type { CategoryView, DebtView, PaginatedTransactions } from "@/lib/types"
+import type { CategoryView, DebtView, PaginatedTransactionsWithTotals } from "@/lib/types"
 import { PageHeader } from "@/components/shell"
 import { SectionCard } from "@/components/ui/section-card"
 import { EmptyState } from "@/components/states"
@@ -15,9 +15,10 @@ export const dynamic = "force-dynamic"
 
 const PAGE_SIZE = 25
 
-const EMPTY: PaginatedTransactions = {
+const EMPTY: PaginatedTransactionsWithTotals = {
   rows: [],
   total: 0,
+  totals: [],
   page: 1,
   pageSize: PAGE_SIZE,
 }
@@ -90,6 +91,7 @@ export default async function TransactionsPage({
             categories={categories}
             debts={debts}
             total={data.total}
+            totals={data.totals}
             page={data.page}
             pageSize={data.pageSize}
             currency={currency}

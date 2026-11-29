@@ -6,7 +6,7 @@ import { ChevronLeft, ChevronRight, Pencil, Search, User, Users } from "lucide-r
 import { toast } from "sonner"
 
 import { setTransactionCategory, setTransactionPersonal } from "@/app/actions/transactions"
-import type { CategoryView, DebtView, TransactionView } from "@/lib/types"
+import type { CategoryView, DebtView, TransactionTotals, TransactionView } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -35,6 +35,7 @@ export type TransactionsTableProps = {
   categories: CategoryView[]
   debts: DebtView[]
   total: number
+  totals: TransactionTotals[]
   page: number
   pageSize: number
   currency: string
@@ -56,6 +57,7 @@ export function TransactionsTable({
   categories,
   debts,
   total,
+  totals,
   page,
   pageSize,
   currency,
@@ -148,28 +150,6 @@ export function TransactionsTable({
     return pendingPersonal[row.id] ?? row.isPersonal
   }
 
-  function getTotal(rows: TransactionView[]){
-    if(rows.length == 0){
-      return [0,false];
-    }
-    let result = 0;
-    for(const row of rows){
-      if(row.type === "credit"){
-        result += row.amountMinor;
-      }else{
-        result -= row.amountMinor;
-      }
-    }
-    let output = "";
-    if(result < 0){
-      output = "-".concat(moneyLabel(Math.abs(result), rows[0].currency));
-    }else{
-      output = "+".concat(moneyLabel(Math.abs(result), rows[0].currency));
-    }
-    return [output,result > 0 ? true : false];
-
-  }
-
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -192,15 +172,23 @@ export function TransactionsTable({
 
       <Table>
         <TableHeader>
-          {search.trim() !== "" && (
+          {initialSearch.trim() !== "" && (
             <TableRow className="border-none pb-5">
-              <TableHead className="font-bold font-mono text-large">Total: </TableHead>
-              <TableHead></TableHead>
-              <TableHead></TableHead>
-              <TableHead></TableHead>
-              <TableHead className="w-48"></TableHead>
-              <TableHead className={"text-right font-bold font-mono font text-large " + (getTotal(rows)[1] ? "text-positive" : "text-negative")}>
-                {getTotal(rows)[0]}</TableHead>
+              <TableHead colSpan={5} className="font-bold font-mono text-large">
+                Total (all matches):
+              </TableHead>
+              <TableHead className="text-right font-bold font-mono text-large">
+                {totals.length === 0 ? moneyLabel(0, currency) : totals.map((summary) => (
+                  <div
+                    key={summary.currency}
+                    className={summary.netMinor > 0 ? "text-positive" : summary.netMinor < 0 ? "text-negative" : "text-muted-foreground"}
+                  >
+                    {summary.netMinor > 0 ? "+" : summary.netMinor < 0 ? "−" : ""}
+                    {moneyLabel(Math.abs(summary.netMinor), summary.currency)}
+                  </div>
+                ))}
+              </TableHead>
+              <TableHead />
             </TableRow>
           )}
           <TableRow>
