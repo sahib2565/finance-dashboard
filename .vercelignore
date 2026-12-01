@@ -1,0 +1,9 @@
+# Production uses Vercel-managed environment variables, never local credentials.
+.env*
+
+# Local agent settings and generated build artifacts are not deployment source.
+.claude/
+.agents/
+.codex/
+*.tsbuildinfo
+next-env.d.ts
