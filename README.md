@@ -34,7 +34,7 @@ private `.env` files, deployment links, and someone else's credentials.
 | Portfolio | Manage holdings, cost basis, exchange and purchase currency; refresh market quotes and view allocation and gains in the base currency. |
 | Assets | Track property, vehicles, and other valuables with dated valuations and annual appreciation or depreciation. |
 | Debt | Track remaining balances, fixed payments, opening progress, linked payments, and estimated payoff. |
-| Projections | Compare compound-growth scenarios with contributions, return assumptions, and optional Monte Carlo percentile bands; save scenarios. |
+| Projections | Freedom Date Calculator: model retirement spending, dividends, share sales, inflation, and a 35% retirement crash; compare income and portfolio value in nominal or today's money, inspect annual cash flows, and save plans. Also compare compound-growth scenarios. |
 | Import | Map CSV headers, preview rows, and import transactions or holdings with duplicate detection. |
 | Settings | Set base currency, theme, projection defaults, and cash/bank account balances. |
 
@@ -59,6 +59,18 @@ private `.env` files, deployment links, and someone else's credentials.
 - Goals are balance targets. Overview records completion when it observes an
   eligible balance; yearly goals track during the selected UTC calendar year.
   Completed goals retain their recorded achievement after balances change.
+- Freedom Date starts with the live portfolio balance, which can be overridden.
+  Ages, spending, dividend yield, and returns are editable assumptions; yield is
+  not fetched from holdings. Total return already includes dividends. The model
+  reinvests dividends and adds fixed monthly savings before retirement, then pays
+  spending from dividends, other income, and share sales. Inflation changes spending
+  annually; optional healthcare rises two percentage points faster, while mortgage
+  payments stay fixed until their payoff age. The optional crash happens once at
+  retirement. The freedom date is the earliest whole retirement age that funds
+  spending through the selected end age, not a guarantee of perpetual income.
+  Taxes, fees, and variable market returns are excluded. Saved freedom plans keep
+  their starting balance and currency separately from growth scenarios; use
+  **Use current portfolio value** to update a loaded plan to the live balance.
 
 ## Local Docker
 

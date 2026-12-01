@@ -2,9 +2,11 @@ import { requireSession } from '@/lib/server/session';
 import { getSettings } from "@/app/actions/settings"
 import { getPortfolio } from "@/app/actions/portfolio"
 import { listScenarios } from "@/app/actions/projections"
+import { listFreedomScenarios } from "@/app/actions/freedom-date"
+import type { FreedomScenario } from "@/lib/freedom-date"
 import type { ProjectionScenarioView } from "@/lib/types"
 import { PageHeader } from "@/components/shell"
-import { ProjectionWorkbench } from "./ProjectionWorkbench"
+import { ProjectionTools } from "./ProjectionTools"
 
 export const dynamic = "force-dynamic"
 
@@ -16,6 +18,8 @@ export default async function ProjectionsPage() {
   let valuationError = false
   let currentValueMinor = 0
   let scenarios: ProjectionScenarioView[] = []
+  let freedomScenarios: FreedomScenario[] = []
+  let freedomScenariosUnavailable = false
 
   try {
     const settings = await getSettings()
@@ -40,15 +44,21 @@ export default async function ProjectionsPage() {
     scenarios = []
   }
 
+  try {
+    freedomScenarios = await listFreedomScenarios()
+  } catch {
+    freedomScenariosUnavailable = true
+  }
+
   return (
     <div className="space-y-8">
       <PageHeader
         eyebrow="Planning"
         title="Projections"
-        description="Model how your portfolio could grow with steady contributions and returns."
+        description="Plan your financial freedom and explore how your portfolio could grow."
       />
 
-      {valuationError ? <p role="alert">Portfolio valuation is unavailable. Refresh portfolio prices and try again.</p> : <ProjectionWorkbench
+      <ProjectionTools
         currency={currency}
         defaults={{
           currentValueMinor,
@@ -57,7 +67,11 @@ export default async function ProjectionsPage() {
           horizonYears: 20,
         }}
         scenarios={scenarios}
-      />}
+        valuationError={valuationError}
+        freedomScenarios={freedomScenarios}
+        freedomScenariosUnavailable={freedomScenariosUnavailable}
+        startMonth={new Date().toISOString().slice(0, 7)}
+      />
     </div>
   )
 }

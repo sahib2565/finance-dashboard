@@ -19,6 +19,7 @@ import { Label } from "@/components/ui/label"
 import { ProjectionChart, type ProjectionDatum } from "@/components/charts/ProjectionChart"
 
 export type ProjectionWorkbenchProps = {
+  active?: boolean
   currency: string
   /** Seed defaults — currentValueMinor is the LIVE portfolio value (read-only). */
   defaults: {
@@ -42,6 +43,7 @@ export function ProjectionWorkbench({
   currency,
   defaults,
   scenarios,
+  active = true,
 }: ProjectionWorkbenchProps) {
   const router = useRouter()
   const fmt = useMoney(currency)
@@ -70,6 +72,7 @@ export function ProjectionWorkbench({
   )
 
   React.useEffect(() => {
+    if (!active) return
     const input = buildInput()
     startTransition(async () => {
       try {
@@ -78,7 +81,7 @@ export function ProjectionWorkbench({
         toast.error("Couldn't compute the projection.")
       }
     })
-  }, [buildInput])
+  }, [buildInput, active])
 
   const chartData: ProjectionDatum[] = (result?.points ?? []).map((p) => ({
     label: `Y${p.year}`,
@@ -196,7 +199,7 @@ export function ProjectionWorkbench({
           description={isPending ? "Calculating…" : "Value vs contributed capital."}
           className="lg:col-span-2"
         >
-          <ProjectionChart data={chartData} currency={currency} />
+          {active && <ProjectionChart data={chartData} currency={currency} />}
         </SectionCard>
       </div>
 

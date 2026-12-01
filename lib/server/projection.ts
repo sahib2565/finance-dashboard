@@ -13,7 +13,7 @@
  *   value  = value * (1 + rMonth) + monthlyContribution
  * A ProjectionPoint is recorded once per completed year (year 0 = starting value).
  */
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { db } from '@/lib/db';
@@ -195,6 +195,7 @@ export async function listScenarios(): Promise<ProjectionScenarioView[]> {
   const rows = await db
     .select()
     .from(projectionScenarios)
+    .where(sql`(${projectionScenarios.extra}->>'kind') IS DISTINCT FROM 'freedom-date-v1'`)
     .orderBy(projectionScenarios.createdAt);
   return rows.map((r) => ({
     id: r.id,
