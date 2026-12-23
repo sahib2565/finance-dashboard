@@ -8,7 +8,9 @@
  *  - getTopMerchants(range, limit): debits grouped by description.
  *
  * Net worth = Σ(cash accounts) + portfolio + estimated assets − Σ(debt remaining).
- * Month spend/income on the Overview are PERSONAL-only (family-tagged txns excluded).
+ * Family-tagged transactions (`is_personal = false`) are excluded from ALL Overview and
+ *   Spending analytics (budget, monthly spend/income, net-worth cashflow series, category
+ *   breakdowns, trends, top merchants, and spending period months).
  * "Transfers"-category transactions are excluded everywhere — they move money between
  *   your own accounts, so they count as neither spend nor income.
  * netWorthSeries = last-12-months CUMULATIVE net cashflow (Σ income − Σ spend), a proxy
@@ -45,6 +47,14 @@ export interface TxnFact {
   categoryId: string | null;
   description: string;
   isPersonal: boolean;
+}
+
+/** Keep only personal, non-transfer transactions for analytics aggregations. */
+export function excludeFamilyAndTransfers(
+  txns: TxnFact[],
+  transferIds: ReadonlySet<string>,
+): TxnFact[] {
+  return txns.filter((t) => t.isPersonal && !(t.categoryId != null && transferIds.has(t.categoryId)));
 }
 
 /** Sum of debit amounts. */
@@ -154,7 +164,13 @@ async function fetchTxns(from: string, to: string): Promise<TxnFact[]> {
       isPersonal: transactions.isPersonal,
     })
     .from(transactions)
-    .where(and(gte(transactions.txnDate, from), lte(transactions.txnDate, to)))
+    .where(
+      and(
+        eq(transactions.isPersonal, true),
+        gte(transactions.txnDate, from),
+        lte(transactions.txnDate, to),
+      ),
+    )
     .orderBy(asc(transactions.txnDate));
   return rows;
 }
@@ -185,27 +201,26 @@ export async function getOverview(): Promise<OverviewSummary> {
     .limit(1);
   const monthlyContributionMinor = settingsRows[0]?.contribution ?? 0;
 
-  // Transfers are excluded from all spend/income.
+  // Family transactions and Transfers are excluded from all spend/income analytics.
   const transferIds = new Set(await transferCategoryIds());
-  const isTransfer = (t: TxnFact) => t.categoryId != null && transferIds.has(t.categoryId);
 
-  // Current vs previous month — PERSONAL, non-transfer transactions only.
+  // Current vs previous month — personal, non-transfer transactions only.
   const curFrom = format(startOfMonth(now), 'yyyy-MM-dd');
   const curTo = format(endOfMonth(now), 'yyyy-MM-dd');
   const prevMonth = subMonths(now, 1);
   const prevFrom = format(startOfMonth(prevMonth), 'yyyy-MM-dd');
   const prevTo = format(endOfMonth(prevMonth), 'yyyy-MM-dd');
 
-  const curTxns = (await fetchTxns(curFrom, curTo)).filter((t) => t.isPersonal && !isTransfer(t));
-  const prevTxns = (await fetchTxns(prevFrom, prevTo)).filter((t) => t.isPersonal && !isTransfer(t));
+  const curTxns = excludeFamilyAndTransfers(await fetchTxns(curFrom, curTo), transferIds);
+  const prevTxns = excludeFamilyAndTransfers(await fetchTxns(prevFrom, prevTo), transferIds);
   const monthSpendMinor = sumSpend(curTxns);
   const monthIncomeMinor = sumIncome(curTxns);
   const monthSpendDeltaPct = deltaPct(monthSpendMinor, sumSpend(prevTxns));
 
-  // Net-worth series proxy (all non-transfer txns): cumulative net cashflow over 12 months.
+  // Net-worth series proxy (personal, non-transfer txns): cumulative net cashflow over 12 months.
   const seriesFrom = format(subMonths(startOfMonth(now), 11), 'yyyy-MM-dd');
   const seriesTo = curTo;
-  const seriesTxns = (await fetchTxns(seriesFrom, seriesTo)).filter((t) => !isTransfer(t));
+  const seriesTxns = excludeFamilyAndTransfers(await fetchTxns(seriesFrom, seriesTo), transferIds);
   const trend = monthlyTrend(seriesTxns);
   const months = lastNMonths(now, 12);
   const netWorthSeries = cumulativeNetCashflow(trend, months);
@@ -227,11 +242,12 @@ export async function getOverview(): Promise<OverviewSummary> {
   };
 }
 
-/** Distinct months (yyyy-MM) that have any transactions, newest first. */
+/** Distinct months (yyyy-MM) that have any personal transactions, newest first. */
 export async function listTransactionMonths(): Promise<string[]> {
   const rows = await db
     .select({ m: sql<string>`to_char(${transactions.txnDate}, 'YYYY-MM')` })
     .from(transactions)
+    .where(eq(transactions.isPersonal, true))
     .groupBy(sql`to_char(${transactions.txnDate}, 'YYYY-MM')`)
     .orderBy(sql`to_char(${transactions.txnDate}, 'YYYY-MM') desc`);
   return rows.map((r) => r.m);
@@ -252,6 +268,7 @@ export async function getSpendByCategory(range?: DateRange): Promise<CategorySpe
     .leftJoin(categories, eq(transactions.categoryId, categories.id))
     .where(
       and(
+        eq(transactions.isPersonal, true),
         eq(transactions.type, 'debit'),
         gte(transactions.txnDate, from),
         lte(transactions.txnDate, to),
@@ -277,9 +294,7 @@ export async function getSpendByCategory(range?: DateRange): Promise<CategorySpe
 export async function getSpendTrend(range?: DateRange): Promise<SpendTrendPoint[]> {
   const { from, to } = resolveRange(range);
   const transferIds = new Set(await transferCategoryIds());
-  const txns = (await fetchTxns(from, to)).filter(
-    (t) => !(t.categoryId != null && transferIds.has(t.categoryId)),
-  );
+  const txns = excludeFamilyAndTransfers(await fetchTxns(from, to), transferIds);
   const trend = monthlyTrend(txns);
 
   const months = monthsBetween(from, to);
@@ -302,6 +317,7 @@ export async function getTopMerchants(range?: DateRange, limit = 10): Promise<Me
     .from(transactions)
     .where(
       and(
+        eq(transactions.isPersonal, true),
         eq(transactions.type, 'debit'),
         gte(transactions.txnDate, from),
         lte(transactions.txnDate, to),

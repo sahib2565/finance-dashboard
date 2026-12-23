@@ -380,7 +380,7 @@ function TransactionForm({
                 Personal transaction
               </Label>
               <p className="text-xs text-muted-foreground">
-                Turn off for a family transaction — it won&apos;t count toward your budget.
+                Turn off for a family transaction — it won&apos;t be included in Overview or Spending.
               </p>
             </div>
             <Switch

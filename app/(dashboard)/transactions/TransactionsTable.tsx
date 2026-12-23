@@ -256,7 +256,7 @@ export function TransactionsTable({
                     disabled={isPending}
                     aria-pressed={personal}
                     aria-label={`Count as ${personal ? "family" : "personal"}`}
-                    title={personal ? "Counts in your budget — click for family" : "Excluded from your budget — click for personal"}
+                    title={personal ? "Included in Overview & Spending — click for family" : "Excluded from Overview & Spending — click for personal"}
                     className={cn(
                       "inline-flex h-6 items-center gap-1 rounded-md border px-1.5 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
                       personal

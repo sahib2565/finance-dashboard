@@ -170,7 +170,7 @@ export function ImportFlow({ kind, fields, action, supportsPersonal = false }: I
               These are my personal transactions
             </Label>
             <p className="text-xs text-muted-foreground">
-              Turn off for a family member&apos;s file — family transactions are excluded from your budget.
+              Turn off for a family member&apos;s file — family transactions are excluded from Overview and Spending.
             </p>
           </div>
           <Switch

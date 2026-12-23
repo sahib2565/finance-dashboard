@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   cumulativeNetCashflow,
   deltaPct,
+  excludeFamilyAndTransfers,
   lastNMonths,
   monthlyTrend,
   monthsBetween,
@@ -120,5 +121,22 @@ describe('analytics: resolveRange', () => {
       from: '2026-08-01',
       to: '2026-08-31',
     });
+  });
+});
+
+describe('analytics: excludeFamilyAndTransfers', () => {
+  it('excludes family debits/credits and transfers while keeping personal rows', () => {
+    const mixed: TxnFact[] = [
+      ...fixture,
+      { txnDate: '2026-03-18', amountMinor: 15000, type: 'debit', categoryId: 'shopping', description: 'MOM GLASSES', isPersonal: false },
+      { txnDate: '2026-03-19', amountMinor: 50000, type: 'credit', categoryId: 'income', description: 'FAMILY REFUND', isPersonal: false },
+      { txnDate: '2026-03-20', amountMinor: 25000, type: 'debit', categoryId: 'transfers', description: 'OWN TRANSFER', isPersonal: true },
+    ];
+    const filtered = excludeFamilyAndTransfers(mixed, new Set(['transfers']));
+    expect(filtered).toEqual(fixture);
+    expect(sumSpend(filtered)).toBe(sumSpend(fixture));
+    expect(sumIncome(filtered)).toBe(sumIncome(fixture));
+    expect(spendByCategory(filtered).has('shopping')).toBe(false);
+    expect(spendByCategory(filtered).has('transfers')).toBe(false);
   });
 });

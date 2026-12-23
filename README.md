@@ -30,7 +30,7 @@ private `.env` files, deployment links, and someone else's credentials.
 | --- | --- |
 | Overview | Net worth, cash, portfolio, assets, debt, spending, and yearly/lifetime goals for Net worth, Portfolio, Cash, or Debt. |
 | Transactions | Search, filter, add, edit, and delete transactions; distinguish personal/family spending and link expenses to debt payments. |
-| Spending | Monthly and yearly category breakdowns, top merchants, trends, and rule-based categorization. Transfers are excluded; family transactions are included. |
+| Spending | Monthly and yearly category breakdowns, top merchants, trends, and rule-based categorization. Transfers and family transactions are excluded. |
 | Portfolio | Manage holdings, cost basis, exchange and purchase currency; refresh market quotes and view allocation and gains in the base currency. |
 | Assets | Track property, vehicles, and other valuables with dated valuations and annual appreciation or depreciation. |
 | Debt | Track remaining balances, fixed payments, opening progress, linked payments, and estimated payoff. |
